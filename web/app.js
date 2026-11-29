@@ -1,0 +1,224 @@
+// yfserver Apps: the store UI. The same files run in the browser (apps.yfserver.de, public repo only, APK download)
+// and inside the Android app "yfserver Apps", which shows them in a WebView and provides window.YFNative:
+//   YFNative.repos()      -> JSON [{id, base, index}], both repos, index already verified against the repo key
+//   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
+//   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
+// and calls back window.yfStore.refresh() when repos or installed apps changed and
+// window.yfStore.progress(pkg, fraction | null) while an APK downloads and installs.
+(() => {
+  const REPO = 'https://repo.yfserver.de/repo';
+  const STORE_APP = 'de.yfserver.apps';
+  // App colors as on yfserver.de; unknown apps get the neutral text color
+  const COLORS = {
+    'com.yfremote.android': '#6366f1',
+    'io.github.yannikfroehlich.frontlineforge': '#ef4444',
+    'de.yf.paint': '#ec4899',
+    'com.yfroe.songquiz': '#f59e0b',
+    [STORE_APP]: '#22c55e',
+  };
+  const ANDROID = { 21: '5', 23: '6', 24: '7', 26: '8', 28: '9', 29: '10', 30: '11', 31: '12', 33: '13', 34: '14', 35: '15', 36: '16' };
+
+  const native = window.YFNative;
+  const view = document.getElementById('view');
+  const root = document.documentElement;
+  document.body.classList.toggle('is-app', !!native);
+
+  let apps = null;      // null = loading, [] = empty
+  let failed = false;
+  let installed = {};
+  const busy = {};      // packageName -> download/install progress 0..1
+
+  // ---------- data ----------
+  const pick = (o) => o && (o.de ?? o['de-DE'] ?? o['en-US'] ?? Object.values(o)[0]);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', ',')} MB`;
+  const date = (ms) => new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
+  const android = (sdk) => {
+    const key = Object.keys(ANDROID).map(Number).filter((k) => k <= sdk).pop();
+    return key ? `Android ${ANDROID[key]}+` : '';
+  };
+
+  function toApps(repos) {
+    const list = [];
+    for (const { id, base, index } of repos) {
+      for (const [pkg, { metadata: m, versions }] of Object.entries(index.packages || {})) {
+        const vs = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode);
+        if (!vs.length) continue;
+        list.push({
+          pkg, repo: id, base,
+          name: pick(m.name) || pkg, summary: pick(m.summary) || '', description: pick(m.description) || '',
+          icon: pick(m.icon)?.name ? base + pick(m.icon).name : 'icon.svg',
+          shots: (pick(m.screenshots?.phone) || []).map((f) => base + f.name),
+          source: m.sourceCode, web: m.webSite, updated: m.lastUpdated || vs[0].added,
+          color: COLORS[pkg] || 'var(--yf-text)', versions: vs, latest: vs[0],
+        });
+      }
+    }
+    return list.sort((a, b) => (a.pkg === STORE_APP) - (b.pkg === STORE_APP) || b.updated - a.updated);
+  }
+
+  async function load() {
+    failed = false;
+    try {
+      if (native) {
+        installed = JSON.parse(native.installed() || '{}');
+        apps = toApps(JSON.parse(native.repos() || '[]'));
+      } else {
+        const res = await fetch(`${REPO}/index-v2.json`, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.status);
+        apps = toApps([{ id: 'public', base: REPO, index: await res.json() }]);
+      }
+    } catch (e) {
+      console.error(e);
+      failed = true;
+    }
+    render();
+  }
+
+  // ---------- state of an app (only in the Android app) ----------
+  function state(app) {
+    const have = installed[app.pkg];
+    if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
+    if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
+    if (have < app.latest.manifest.versionCode) return { key: 'update', text: `Update auf ${app.latest.manifest.versionName}`, action: 'Aktualisieren' };
+    return { key: 'ok', text: `Installiert · ${app.latest.manifest.versionName}`, action: 'Öffnen' };
+  }
+
+  function actionButton(app, cls) {
+    if (!native) {
+      return `<a class="${cls}" href="${esc(app.base + app.latest.file.name)}" download>APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></a>`;
+    }
+    const s = state(app);
+    if (s.key === 'busy') return `<button class="${cls} st-busy" type="button" disabled style="--p:${busy[app.pkg]}">${esc(s.text)}</button>`;
+    return `<button class="${cls}" type="button" data-act="${s.key === 'ok' ? 'open' : 'install'}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
+  }
+
+  // ---------- views ----------
+  function overview() {
+    if (failed) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1>
+      <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
+    if (!apps) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>
+      <div class="yf-grid">${'<div class="st-skel"></div>'.repeat(4)}</div>`;
+
+    const shown = apps.filter((a) => native || a.pkg !== STORE_APP);
+    const updates = native ? shown.filter((a) => state(a).key === 'update') : [];
+    const newest = Math.max(...apps.map((a) => a.updated));
+    const storeApp = !native && apps.find((a) => a.pkg === STORE_APP);
+    const eyebrow = updates.length
+      ? `<span class="yf-dot is-warn"></span>${updates.length === 1 ? '1 Update verfügbar' : `${updates.length} Updates verfügbar`}`
+      : `<span class="yf-dot"></span>${shown.length} Apps · zuletzt aktualisiert ${date(newest)}`;
+
+    return `<section class="st-hero">
+        <p class="yf-eyebrow yf-rise" style="--i:1">${eyebrow}</p>
+        <h1 class="yf-rise" style="--i:2">Apps.</h1>
+        <p class="yf-sub yf-rise" style="--i:3">${native ? 'Alles an einem Ort, Updates kommen von selbst.' : 'Meine Android-Apps, signiert und immer in der neuesten Version.'}</p>
+        ${updates.length > 1 ? `<button class="yf-btn is-primary is-inline yf-rise st-all" style="--i:4" type="button" data-act="update-all">Alle aktualisieren</button>` : ''}
+        ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>yfserver Apps fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
+      </section>
+      <main class="yf-grid">${shown.map(card).join('')}</main>`;
+  }
+
+  function card(app, i) {
+    const s = native ? state(app) : null;
+    const dot = s ? `<span class="yf-dot${s.key === 'update' ? ' is-warn' : s.key === 'new' ? ' st-off' : ''}"></span>` : '';
+    return `<article class="yf-app yf-rise" style="--i:${i + 5}; --app: ${app.color}">
+        <img src="${esc(app.icon)}" alt="" loading="lazy">
+        <div><a class="yf-app-name" href="#/${esc(app.pkg)}">${esc(app.name)}</a><span class="yf-app-desc">${esc(app.summary)}</span></div>
+        <span class="yf-app-go" aria-hidden="true">→</span>
+        <div class="yf-app-foot">
+          <span class="yf-app-state">${dot}${esc(s ? s.text : app.latest.manifest.versionName)}</span>
+          <span class="yf-spacer"></span>
+          ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
+          ${native && s.action && s.key !== 'ok' ? actionButton(app, 'yf-chip st-chip-act') : `<span class="yf-hide-sm">${mb(app.latest.file.size)}</span>`}
+        </div>
+      </article>`;
+  }
+
+  function detail(app) {
+    const v = app.latest;
+    const facts = [
+      ['Version', `${esc(v.manifest.versionName)} <span class="yf-faint">(${v.manifest.versionCode})</span>`],
+      ['Größe', mb(v.file.size)],
+      ['Aktualisiert', date(v.added)],
+      ['Benötigt', android(v.manifest.usesSdk?.minSdkVersion) || '–'],
+      ['Paket', `<code>${esc(app.pkg)}</code>`],
+      app.source && ['Quellcode', `<a class="yf-link" href="${esc(app.source)}">GitHub ↗</a>`],
+      app.web && ['Projekt', `<a class="yf-link" href="${esc(app.web)}">${esc(app.web.replace(/^https:\/\//, ''))} ↗</a>`],
+    ].filter(Boolean);
+    const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
+    return `<a class="yf-back yf-rise" style="--i:1" href="#/">← Alle Apps</a>
+      <section class="st-head yf-rise" style="--i:2">
+        <img src="${esc(app.icon)}" alt="">
+        <div>
+          <h1>${esc(app.name)}</h1>
+          <p class="yf-sub">${esc(app.summary)}</p>
+        </div>
+      </section>
+      <div class="st-actions yf-rise" style="--i:3">
+        ${actionButton(app, 'yf-btn is-primary is-inline')}
+        ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
+      </div>
+      ${app.shots.length ? `<div class="st-shots yf-rise" style="--i:4">${app.shots.map((src) => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Screenshot" loading="lazy"></a>`).join('')}</div>` : ''}
+      <div class="st-body">
+        <article class="yf-prose st-desc yf-rise" style="--i:4">${paragraphs}</article>
+        <dl class="st-facts yf-rise" style="--i:5">${facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('')}</dl>
+      </div>
+      <h2 class="st-h2 yf-rise" style="--i:6">Versionen</h2>
+      <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver) => `
+        <li class="yf-post"><span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
+          <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}</span>
+          <time>${date(ver.added)}</time></li>`).join('')}
+      </ul>`;
+  }
+
+  // ---------- render + routing ----------
+  const glow = (c) => (c ? root.style.setProperty('--yf-glow', `color-mix(in srgb, ${c} 38%, transparent)`) : root.style.removeProperty('--yf-glow'));
+  let lastRoute = null;
+
+  function render() {
+    const pkg = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+    const app = pkg && apps?.find((a) => a.pkg === pkg);
+    view.innerHTML = app ? detail(app) : overview();
+    document.title = app ? `${app.name} · yfserver Apps` : 'Apps · yfserver';
+    glow(app ? app.color : null);
+    // Card spotlight and light color, as yfserver.js does for static cards
+    view.querySelectorAll('.yf-app').forEach((c) => {
+      c.addEventListener('pointermove', (e) => {
+        const r = c.getBoundingClientRect();
+        c.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        c.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+      c.addEventListener('pointerenter', () => glow(getComputedStyle(c).getPropertyValue('--app').trim()));
+      c.addEventListener('pointerleave', () => glow(null));
+    });
+    // Only replay the entrance animation when the page changes, not on every progress update
+    const route = app ? app.pkg : '';
+    if (route === lastRoute) view.querySelectorAll('.yf-rise').forEach((el) => el.classList.remove('yf-rise'));
+    else scrollTo(0, 0);
+    lastRoute = route;
+  }
+
+  view.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    e.preventDefault();
+    const { act, pkg } = b.dataset;
+    if (act === 'retry') { apps = null; render(); load(); }
+    else if (act === 'install') native?.install(pkg);
+    else if (act === 'open') native?.open(pkg);
+    else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
+  });
+  document.getElementById('refresh')?.addEventListener('click', () => native?.check());
+  addEventListener('hashchange', render);
+
+  window.yfStore = {
+    refresh: load,
+    progress(pkg, fraction) {
+      if (fraction == null) delete busy[pkg]; else busy[pkg] = fraction;
+      render();
+    },
+  };
+
+  render();
+  load();
+})();

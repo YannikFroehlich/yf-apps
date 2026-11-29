@@ -21,6 +21,8 @@ export default {
     object.writeHttpMetadata(headers);
     headers.set('etag', object.httpEtag);
     headers.set('accept-ranges', 'bytes');
+    // The web store (apps.yfserver.de, local previews) reads the public index; the private repo stays same-origin only
+    if (bucket === env.PUBLIC) headers.set('access-control-allow-origin', '*');
     if (!('body' in object)) return new Response(null, { status: 304, headers }); // If-None-Match matched
     let status = 200;
     if (request.headers.has('range') && object.range) {

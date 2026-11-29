@@ -1,0 +1,266 @@
+/* =====================================================================
+   yfserver design system v2 – quiet, minimal, smooth.
+   Einbinden: <link rel="stylesheet" href=".../yfserver.css"> + yfserver.js (im <head>, ohne defer)
+   Alle Klassen beginnen mit "yf-", damit nichts mit App-CSS kollidiert.
+   Doku: design/README.md · Prototyp mit allen Seiten: design/mockup.html
+   ===================================================================== */
+
+/* Geist (variabel 300–800, latin), selbst gehostet: keine Google-Anfrage, passt zu strengen CSPs */
+@font-face {
+  font-family: Geist; font-style: normal; font-weight: 300 800; font-display: swap;
+  src: url('fonts/geist-latin.woff2') format('woff2');
+}
+/* Registriert, damit das Licht oben weich zwischen Farben überblendet */
+@property --yf-glow { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+/* ---------- 1. Tokens ---------- */
+:root {
+  --yf-font: Geist, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --yf-lunora: #c2a276; --yf-mytools: #3b82f6; --yf-roundrush: #ff916b; --yf-nexora: #14b8a6;
+  --yf-bg: #fafaf9; --yf-surface: #ffffff; --yf-soft: rgba(17, 17, 17, .035);
+  --yf-line: rgba(17, 17, 17, .07); --yf-line-2: rgba(17, 17, 17, .13);
+  --yf-text: #111111; --yf-muted: #6f6f6c; --yf-faint: #727270;
+  --yf-ok: #1f9d55; --yf-warn: #d97706; --yf-down: #e5484d;
+  --yf-rest: rgba(140, 140, 140, .16);
+  --yf-shadow: 0 1px 1px rgba(0, 0, 0, .03), 0 12px 32px -16px rgba(0, 0, 0, .14);
+  --yf-ease: cubic-bezier(.22, 1, .36, 1);
+  /* Farbe des Lichts oben. App-Seiten setzen ihre Farbe: --yf-glow: color-mix(in srgb, var(--yf-lunora) 38%, transparent) */
+  --yf-glow: var(--yf-rest);
+  color-scheme: light;
+  interpolate-size: allow-keywords;
+}
+:root[data-theme="dark"] {
+  --yf-bg: #0a0a0b; --yf-surface: #121214; --yf-soft: rgba(255, 255, 255, .04);
+  --yf-line: rgba(255, 255, 255, .07); --yf-line-2: rgba(255, 255, 255, .13);
+  --yf-text: #ededeb; --yf-muted: #8b8b87; --yf-faint: #80807b;
+  --yf-ok: #3ccf7a; --yf-warn: #f5a524; --yf-down: #ff6369;
+  --yf-rest: rgba(160, 160, 160, .10);
+  --yf-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 16px 40px -20px rgba(0, 0, 0, .8);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --yf-bg: #0a0a0b; --yf-surface: #121214; --yf-soft: rgba(255, 255, 255, .04);
+    --yf-line: rgba(255, 255, 255, .07); --yf-line-2: rgba(255, 255, 255, .13);
+    --yf-text: #ededeb; --yf-muted: #8b8b87; --yf-faint: #80807b;
+    --yf-ok: #3ccf7a; --yf-warn: #f5a524; --yf-down: #ff6369;
+    --yf-rest: rgba(160, 160, 160, .10);
+    --yf-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 16px 40px -20px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- 2. Basis (Klasse yf-page auf <body>) ---------- */
+html:has(.yf-page) { background: var(--yf-bg); color: var(--yf-text); transition: background-color .6s var(--yf-ease), color .6s var(--yf-ease); }
+.yf-page { margin: 0; min-height: 100dvh; font: 15px/1.55 var(--yf-font); letter-spacing: -.005em; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+/* :where() hält die Spezifität bei 0, damit App- und Komponenten-CSS immer gewinnt */
+:where(.yf-page) *, :where(.yf-page) *::before, :where(.yf-page) *::after { box-sizing: border-box; }
+:where(.yf-page) a { color: inherit; text-decoration: none; }
+:where(.yf-page) h1 { margin: 0; font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
+.yf-page ::selection { background: color-mix(in srgb, var(--yf-text) 14%, transparent); }
+.yf-page :focus-visible { outline: 2px solid color-mix(in srgb, var(--yf-text) 50%, transparent); outline-offset: 3px; border-radius: 8px; }
+/* Ein weiches Licht oben. Es nimmt die Farbe der App an, auf die man zeigt (yfserver.js) */
+.yf-page::before {
+  content: ''; position: fixed; left: 50%; top: -42vh; width: 120vw; height: 84vh; translate: -50% 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, var(--yf-glow), transparent);
+  transition: --yf-glow 1.1s var(--yf-ease);
+  animation: yf-breathe 14s ease-in-out infinite alternate;
+}
+@keyframes yf-breathe { to { transform: scale(1.08); opacity: .8; } }
+
+.yf-wrap { width: min(960px, 100% - 48px); margin: 0 auto; }
+.yf-wrap.is-narrow { width: min(680px, 100% - 48px); }
+.yf-muted { color: var(--yf-muted); }
+.yf-faint { color: var(--yf-faint); }
+.yf-small { font-size: 13px; }
+.yf-sub { margin: 0; color: var(--yf-muted); }
+.yf-eyebrow { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--yf-muted); font-size: 13px; }
+.yf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Auftritt: alles mit .yf-rise schwebt nacheinander aus einer leichten Unschärfe herein (Reihenfolge über --i) */
+.yf-rise { animation: yf-rise 1s var(--yf-ease) both; animation-delay: calc(var(--i, 0) * 70ms + 60ms); }
+@keyframes yf-rise { from { opacity: .01; transform: translateY(12px); filter: blur(8px); } }
+
+/* ---------- 3. Kopfzeile ---------- */
+.yf-top { display: flex; align-items: center; gap: 20px; height: 72px; }
+.yf-spacer { flex: 1; }
+.yf-mark { font-weight: 600; font-size: 16px; letter-spacing: -.03em; white-space: nowrap; }
+.yf-mark span { color: var(--yf-faint); transition: color .4s; }
+.yf-mark:hover span { color: var(--yf-text); }
+.yf-nav { color: var(--yf-muted); font-size: 14px; transition: color .3s; }
+.yf-nav:hover, .yf-nav.is-on { color: var(--yf-text); }
+.yf-icon-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--yf-muted); cursor: pointer; transition: background .3s, color .3s; }
+.yf-icon-btn:hover { background: var(--yf-soft); color: var(--yf-text); }
+.yf-icon-btn svg { width: 17px; height: 17px; transition: transform .6s var(--yf-ease); }
+.yf-icon-btn.is-spin svg { transform: rotate(180deg); }
+.yf-avatar { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: var(--yf-soft); border: 1px solid var(--yf-line); font-size: 12px; font-weight: 600; }
+.yf-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--yf-soft); font-size: 12px; font-weight: 500; }
+.yf-seg > * { border: 0; background: none; color: var(--yf-muted); font: inherit; padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: background .35s var(--yf-ease), color .35s; }
+.yf-seg > .is-on { background: var(--yf-surface); color: var(--yf-text); box-shadow: var(--yf-shadow); }
+.yf-seg select { padding-right: 6px; }
+
+/* ---------- 4. Status ---------- */
+/* Punkt mit langsamem Ring. .is-warn gelb, .is-bad rot */
+.yf-dot { position: relative; display: inline-block; width: 7px; height: 7px; border-radius: 999px; background: var(--c, var(--yf-ok)); flex: none; }
+.yf-dot::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: yf-ring 2.8s var(--yf-ease) infinite; }
+.yf-dot.is-warn { --c: var(--yf-warn); }
+.yf-dot.is-bad { --c: var(--yf-down); }
+@keyframes yf-ring { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(3.2); opacity: 0; } }
+/* Leiser Hinweis (Störung, gesperrter Login). Rot, mit .is-warn gelb */
+.yf-notice { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--yf-down) 8%, transparent); font-size: 14px; text-align: left; }
+.yf-notice.is-warn { background: color-mix(in srgb, var(--yf-warn) 10%, transparent); }
+.yf-notice .yf-muted { margin-left: 2px; }
+
+/* ---------- 5. App-Karten (Portal) ---------- */
+.yf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+/* <article class="yf-app" style="--app: var(--yf-nexora)">, der Link im Namen spannt sich über die ganze Karte */
+.yf-app {
+  --app: var(--yf-text);
+  position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: 44px 1fr auto; gap: 4px 16px; align-items: center;
+  padding: 22px 22px 18px; border-radius: 20px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 70%, transparent);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  transition: transform .6s var(--yf-ease), box-shadow .6s var(--yf-ease), border-color .6s var(--yf-ease);
+}
+.yf-app::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity .5s;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--app) 14%, transparent), transparent 70%); }
+.yf-app:hover { transform: translateY(-3px); box-shadow: var(--yf-shadow); border-color: color-mix(in srgb, var(--app) 30%, var(--yf-line)); }
+.yf-app:hover::before { opacity: 1; }
+.yf-app > img { width: 44px; height: 44px; border-radius: 12px; transition: transform .6s var(--yf-ease), filter .6s, opacity .6s; }
+.yf-app:hover > img { transform: scale(1.06) rotate(-3deg); }
+.yf-app-name { display: block; font-weight: 600; font-size: 16px; letter-spacing: -.02em; }
+.yf-app-name::after { content: ''; position: absolute; inset: 0; z-index: 0; }
+.yf-app-desc { display: block; color: var(--yf-muted); font-size: 13.5px; line-height: 1.4; }
+.yf-app-go { align-self: start; color: var(--yf-faint); font-size: 17px; transform: translate(-6px, 6px); opacity: 0; transition: transform .5s var(--yf-ease), opacity .4s, color .3s; }
+.yf-app:hover .yf-app-go { transform: none; opacity: 1; color: var(--yf-text); }
+.yf-app-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--yf-line); color: var(--yf-muted); font-size: 12.5px; }
+.yf-app-state { display: inline-flex; align-items: center; gap: 8px; }
+.yf-chip { position: relative; z-index: 1; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--yf-line-2); font-size: 11px; transition: background .3s, color .3s; }
+a.yf-chip:hover { background: var(--yf-text); color: var(--yf-bg); }
+.yf-kbd { padding: 1px 6px; border-radius: 6px; border: 1px solid var(--yf-line-2); font: 500 11px var(--yf-font); color: var(--yf-faint); }
+/* Verfügbarkeit, ein Balken pro Tag: <span class="yf-bars"><i></i><i class="is-bad"></i>…</span> */
+.yf-bars { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.yf-bars i { width: 3px; height: 100%; border-radius: 2px; background: var(--yf-line-2); transform-origin: bottom; animation: yf-grow .8s var(--yf-ease) both; animation-delay: calc(var(--b, 0) * 18ms + 400ms); }
+.yf-bars i.is-warn { background: var(--yf-warn); }
+.yf-bars i.is-bad { background: var(--yf-down); }
+.yf-bars i.is-none { opacity: .35; }
+@keyframes yf-grow { from { transform: scaleY(0); } }
+.yf-app.is-down > img { filter: grayscale(1); opacity: .45; }
+.yf-app.is-down .yf-app-name { color: var(--yf-muted); }
+.yf-app.is-down .yf-app-state { color: var(--yf-down); }
+
+/* ---------- 6. Buttons und Formulare (Login, Einstellungen) ---------- */
+.yf-btn { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 48px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--yf-line-2); background: var(--yf-surface); color: var(--yf-text); font: 500 15px var(--yf-font); text-decoration: none; cursor: pointer; transition: transform .4s var(--yf-ease), box-shadow .4s var(--yf-ease); }
+.yf-btn:hover { box-shadow: var(--yf-shadow); }
+.yf-btn:active { transform: scale(.985); }
+.yf-btn.is-inline { display: inline-flex; width: auto; height: 38px; border-radius: 999px; font-size: 14px; }
+.yf-btn.is-primary { background: var(--yf-text); border-color: var(--yf-text); color: var(--yf-bg); }
+/* Lichtstreifen beim Überfahren */
+.yf-btn.is-primary::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, color-mix(in srgb, var(--yf-bg) 22%, transparent) 50%, transparent 70%); translate: -100% 0; transition: translate .9s var(--yf-ease); }
+.yf-btn.is-primary:hover::after { translate: 100% 0; }
+.yf-btn .yf-arr { transition: transform .5s var(--yf-ease); }
+.yf-btn:hover .yf-arr { transform: translateX(4px); }
+.yf-link { color: var(--yf-muted); transition: color .3s; }
+.yf-link:hover { color: var(--yf-text); }
+
+/* Feld mit wanderndem Label: <div class="yf-field"><label for=…>…</label><input …></div>
+   Reihenfolge egal, Django-Widgets ohne Änderung; yfserver.js setzt placeholder=" " */
+.yf-field { position: relative; margin-top: 12px; text-align: left; }
+.yf-field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  width: 100%; height: 52px; padding: 20px 14px 6px; border-radius: 14px; border: 1px solid var(--yf-line-2); background: var(--yf-surface); color: var(--yf-text); font: 15px var(--yf-font); outline: none; transition: border-color .3s, box-shadow .3s;
+}
+.yf-field ::placeholder { color: transparent; }  /* das Label übernimmt, auch wenn das Widget einen eigenen Placeholder hat */
+.yf-field textarea { height: auto; min-height: 104px; padding-top: 24px; }
+.yf-field label { position: absolute; z-index: 1; left: 15px; top: 16px; color: var(--yf-faint); font-size: 15px; line-height: 1.3; pointer-events: none; transform-origin: left top; transition: transform .35s var(--yf-ease), color .3s; }
+.yf-field :is(input, select, textarea):focus { border-color: color-mix(in srgb, var(--yf-text) 40%, transparent); box-shadow: 0 0 0 4px var(--yf-soft); }
+.yf-field:has(:is(input, textarea):focus, :is(input, textarea):not(:placeholder-shown), select, :-webkit-autofill) label { transform: translateY(-9px) scale(.75); color: var(--yf-muted); }
+.yf-field .errorlist, .yf-field-error { margin: 6px 2px 0; padding: 0; list-style: none; color: var(--yf-down); font-size: 13px; }
+.yf-errors { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: color-mix(in srgb, var(--yf-down) 8%, transparent); font-size: 14px; text-align: left; }
+.yf-errors ul { margin: 0; padding-left: 18px; }
+.yf-errors .errorlist { margin: 0; padding: 0; list-style: none; }
+.yf-hint { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: var(--yf-soft); color: var(--yf-muted); font-size: 14px; text-align: left; }
+
+/* Aufklappen (Notfall-Login): <details class="yf-fold"><summary>…</summary>…</details>, öffnet weich */
+.yf-fold summary { list-style: none; cursor: pointer; text-align: center; color: var(--yf-faint); font-size: 13px; transition: color .3s; }
+.yf-fold summary::-webkit-details-marker { display: none; }
+.yf-fold summary:hover, .yf-fold[open] summary { color: var(--yf-muted); }
+.yf-fold::details-content { height: 0; opacity: 0; overflow: clip; transition: height .6s var(--yf-ease), opacity .5s var(--yf-ease), content-visibility .6s allow-discrete; }
+.yf-fold[open]::details-content { height: auto; opacity: 1; }
+
+/* Login-Seite: <body class="yf-page yf-auth"> mit .yf-top, .yf-auth-box, .yf-auth-foot */
+.yf-auth { display: grid; grid-template-rows: auto 1fr auto; }
+.yf-auth > .yf-top { width: min(960px, 100% - 48px); margin: 0 auto; }
+.yf-auth-box { align-self: center; justify-self: center; width: min(380px, 100% - 48px); padding: 24px 0 64px; text-align: center; }
+.yf-auth-icon { position: relative; width: 64px; height: 64px; margin: 0 auto 28px; }
+.yf-auth-icon img { position: relative; width: 64px; height: 64px; border-radius: 18px; }
+.yf-auth-icon::before { content: ''; position: absolute; inset: -40px; border-radius: 999px; background: radial-gradient(closest-side, var(--yf-glow), transparent); filter: blur(10px); }
+.yf-auth h1 { font-size: 30px; letter-spacing: -.04em; }
+.yf-auth h1 + .yf-sub { margin: 10px 0 32px; }
+.yf-auth .yf-fold { margin-top: 22px; }
+.yf-auth form .yf-btn { margin-top: 14px; }
+.yf-auth-links { display: grid; gap: 6px; margin-top: 24px; color: var(--yf-faint); font-size: 13px; }
+.yf-auth-links a { color: var(--yf-muted); transition: color .3s; }
+.yf-auth-links a:hover { color: var(--yf-text); }
+.yf-auth-foot { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; padding: 24px; color: var(--yf-faint); font-size: 13px; }
+
+/* ---------- 7. Blog und lange Texte ---------- */
+.yf-head { padding: 64px 0 40px; }
+.yf-head h1 { font-size: clamp(38px, 7vw, 60px); }
+.yf-head .yf-sub { margin-top: 14px; font-size: 17px; max-width: 46ch; }
+.yf-head .yf-meta { margin: 0 0 16px; color: var(--yf-faint); font-size: 13px; }
+.yf-year { margin: 40px 0 6px; color: var(--yf-faint); font-size: 13px; }
+.yf-posts { list-style: none; margin: 0; padding: 0; }
+/* <a class="yf-post"><span class="yf-post-t">…</span><span class="yf-post-d">…</span><time>…</time><span class="yf-post-arr">→</span></a> */
+.yf-post { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 2px 24px; padding: 18px; margin: 0 -18px; border-radius: 16px; transition: background .4s var(--yf-ease); }
+.yf-post:hover { background: var(--yf-soft); }
+.yf-post-t { font-weight: 500; font-size: 17px; letter-spacing: -.02em; transition: transform .5s var(--yf-ease); }
+.yf-post-d { grid-column: 1; color: var(--yf-muted); font-size: 14px; transition: transform .5s var(--yf-ease) .03s; }
+.yf-post time { grid-column: 2; grid-row: 1; color: var(--yf-faint); font-size: 13px; padding-top: 3px; transition: opacity .3s; }
+.yf-post-arr { grid-column: 2; grid-row: 1 / 3; align-self: center; justify-self: end; opacity: 0; transform: translateX(-8px); transition: transform .5s var(--yf-ease), opacity .3s; }
+.yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: translateX(4px); }
+.yf-post:hover time { opacity: 0; }
+.yf-post:hover .yf-post-arr { opacity: 1; transform: none; }
+/* Lesefortschritt oben (scroll-getrieben, ohne JS) */
+.yf-progress { position: fixed; inset: 0 0 auto; z-index: 5; height: 2px; background: var(--yf-text); transform-origin: left; transform: scaleX(0); animation: yf-read linear both; animation-timeline: scroll(root); }
+@supports not (animation-timeline: scroll()) { .yf-progress { display: none; } }
+@keyframes yf-read { to { transform: scaleX(1); } }
+/* Fließtext: <article class="yf-prose"> um gerendertes Markdown */
+.yf-prose { font-size: 17px; line-height: 1.75; }
+.yf-prose > :first-child { margin-top: 0; }
+.yf-prose :is(p, ul, ol, table, figure) { margin: 0 0 1.2em; }
+.yf-prose :is(h2, h3) { margin: 2.2em 0 .6em; font-weight: 600; letter-spacing: -.03em; line-height: 1.25; }
+.yf-prose h2 { font-size: 22px; }
+.yf-prose h3 { font-size: 18px; }
+.yf-prose li + li { margin-top: .3em; }
+.yf-prose a { text-decoration: underline; text-decoration-color: var(--yf-line-2); text-underline-offset: 4px; transition: text-decoration-color .3s; }
+.yf-prose a:hover { text-decoration-color: var(--yf-text); }
+.yf-prose code { font-size: .86em; padding: .15em .4em; border-radius: 6px; background: var(--yf-soft); }
+.yf-prose pre { margin: 0 0 1.4em; padding: 18px 20px; border-radius: 16px; border: 1px solid var(--yf-line); overflow-x: auto; font-size: 13.5px; line-height: 1.65; }
+.yf-prose pre code { padding: 0; background: none; font-size: inherit; }
+.yf-prose blockquote { margin: 0 0 1.2em; padding-left: 18px; border-left: 2px solid var(--yf-line-2); color: var(--yf-muted); }
+.yf-prose img { max-width: 100%; height: auto; border-radius: 12px; }
+.yf-prose hr { margin: 2.5em 0; border: 0; border-top: 1px solid var(--yf-line); }
+.yf-prose :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--yf-line); text-align: left; }
+.yf-prose table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.yf-back { display: inline-flex; gap: 8px; margin-top: 48px; color: var(--yf-muted); font-size: 14px; transition: color .3s, gap .4s var(--yf-ease); }
+.yf-back:hover { color: var(--yf-text); gap: 12px; }
+
+/* ---------- 8. Fußzeile ---------- */
+.yf-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin: 72px 0 48px; padding-top: 20px; border-top: 1px solid var(--yf-line); color: var(--yf-faint); font-size: 13px; }
+.yf-foot a { color: var(--yf-muted); transition: color .3s; }
+.yf-foot a:hover { color: var(--yf-text); }
+
+/* ---------- 9. Responsiv + Barrierefreiheit ---------- */
+@media (max-width: 680px) {
+  .yf-wrap, .yf-wrap.is-narrow { width: calc(100% - 32px); }
+  .yf-grid { grid-template-columns: 1fr; }
+  .yf-post { grid-template-columns: 1fr; }
+  .yf-post time { grid-column: 1; grid-row: auto; order: -1; padding: 0; }
+  .yf-post-arr { display: none; }
+  .yf-prose { font-size: 16px; }
+  .yf-hide-sm { display: none !important; }
+}
+@media (hover: none) { .yf-kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .yf-page *, .yf-page *::before, .yf-page *::after, .yf-page::before { animation: none !important; transition-duration: .01ms !important; }
+  .yf-progress { display: none; }
+}

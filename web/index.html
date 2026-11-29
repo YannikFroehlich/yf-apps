@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apps · yfserver</title>
+<meta name="description" content="Die Android-Apps von Yannik Fröhlich, immer in der neuesten Version.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="yfserver/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="yfserver/yfserver.css">
+<link rel="stylesheet" href="store.css">
+<script src="yfserver/yfserver.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body class="yf-page">
+<div class="yf-wrap">
+  <header class="yf-top yf-rise" style="--i:0">
+    <a class="yf-mark" href="#/">yfserver<span>.</span></a>
+    <span class="st-crumb yf-faint">Apps</span>
+    <span class="yf-spacer"></span>
+    <a class="yf-nav yf-hide-sm st-web" href="https://yfserver.de">yfserver.de</a>
+    <button class="yf-icon-btn st-app" type="button" id="refresh" title="Nach Updates suchen" aria-label="Nach Updates suchen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+    <button class="yf-icon-btn" type="button" data-yf-theme></button>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <footer class="yf-foot">
+    <span>Apps aus <a href="https://repo.yfserver.de/repo/index-v2.json">repo.yfserver.de</a>, signiert</span>
+    <a href="https://yfserver.de">yfserver.de</a>
+  </footer>
+</div>
+</body>
+</html>

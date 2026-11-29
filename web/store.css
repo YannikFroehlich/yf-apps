@@ -1,0 +1,53 @@
+/* Store-specific additions to the yfserver design system (web/yfserver/yfserver.css). Prefix st-. */
+.st-crumb { margin-left: -12px; font-size: 16px; font-weight: 500; letter-spacing: -.03em; }
+body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
+
+/* Hero, like the portal */
+.st-hero { padding: 64px 0 40px; }
+.st-hero h1 { margin: 18px 0 12px; font-size: clamp(40px, 7vw, 68px); }
+.st-hero .yf-sub { font-size: 16px; max-width: 46ch; }
+.st-hero .yf-notice { margin-top: 22px; }
+.st-retry { margin-left: 6px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.st-all { margin-top: 24px; }
+
+/* "Get the store app" box (web only, once de.yfserver.apps is in the repo) */
+.st-get { display: flex; align-items: center; gap: 16px; margin-top: 28px; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 70%, transparent); max-width: 620px; }
+.st-get img { width: 44px; height: 44px; border-radius: 12px; }
+.st-get div { flex: 1; display: grid; gap: 2px; font-size: 14px; }
+.st-get b { font-weight: 600; }
+
+/* Cards: status dot for apps that are not installed, action chip above the stretched link */
+.yf-dot.st-off { --c: var(--yf-faint); }
+.yf-dot.st-off::after { display: none; }
+.st-chip-act { cursor: pointer; background: none; color: var(--yf-text); font-family: inherit; }
+.st-chip-act:hover { background: var(--yf-text); color: var(--yf-bg); }
+.st-skel { height: 132px; border-radius: 20px; border: 1px solid var(--yf-line); background: linear-gradient(100deg, var(--yf-soft) 30%, color-mix(in srgb, var(--yf-text) 7%, transparent) 50%, var(--yf-soft) 70%) 0 0 / 300% 100%; animation: st-shine 1.6s linear infinite; }
+@keyframes st-shine { to { background-position: -150% 0; } }
+
+/* Detail page */
+.st-head { display: flex; align-items: center; gap: 22px; margin: 36px 0 24px; }
+.st-head img { width: 88px; height: 88px; border-radius: 22px; box-shadow: var(--yf-shadow); }
+.st-head h1 { font-size: clamp(32px, 6vw, 48px); }
+.st-head .yf-sub { margin-top: 8px; font-size: 16px; }
+.st-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.st-actions .yf-btn { min-width: 180px; }
+.st-busy { cursor: default; background: linear-gradient(90deg, var(--yf-text) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--yf-text) 55%, transparent) 0) !important; }
+.st-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 48px; margin-top: 40px; }
+.st-desc { font-size: 16px; }
+.st-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-content: start; font-size: 14px; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--yf-line); }
+.st-facts dt { color: var(--yf-faint); }
+.st-facts dd { margin: 0; overflow-wrap: anywhere; }
+.st-facts code { font-size: 12.5px; }
+.st-h2 { margin: 56px 0 6px; font-size: 13px; font-weight: 500; color: var(--yf-faint); letter-spacing: 0; }
+.st-versions .yf-post:hover { background: none; }
+.st-versions .yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: none; }
+.st-versions .yf-post:hover time { opacity: 1; }
+
+@media (max-width: 680px) {
+  .st-hero { padding: 40px 0 28px; }
+  .st-get { flex-wrap: wrap; }
+  .st-get .yf-btn { width: 100%; }
+  .st-head img { width: 68px; height: 68px; border-radius: 18px; }
+  .st-actions .yf-btn { flex: 1; }
+  .st-body { grid-template-columns: 1fr; gap: 28px; }
+}
