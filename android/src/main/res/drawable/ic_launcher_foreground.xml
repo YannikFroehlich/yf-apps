@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 64-unit logo of web/icon.svg scaled by 1.125 into the middle 72 dp of the 108 dp adaptive canvas,
+     so the glyph stays inside the safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18" android:scaleX="1.125" android:scaleY="1.125">
+        <path android:pathData="M18,20l9,13v11M36,20l-9,13" android:strokeColor="#F0EFEA" android:strokeWidth="6"
+            android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M42,38h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z"
+            android:fillColor="#22C55E" />
+    </group>
+</vector>

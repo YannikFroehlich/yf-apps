@@ -47,6 +47,19 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-versions .yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: none; }
 .st-versions .yf-post:hover time { opacity: 1; }
 
+/* Android app: private repo login and settings below the cards */
+.st-settings { max-width: 520px; margin-top: 24px; }
+.st-settings .st-h2 { margin-top: 48px; }
+.st-line { margin: 10px 0 0; font-size: 14.5px; }
+.st-login .yf-sub { font-size: 14.5px; margin-top: 8px; }
+.st-login .yf-btn { margin-top: 14px; }
+.st-settings .yf-notice { margin-top: 12px; }
+.st-toggle { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--yf-line); cursor: pointer; }
+.st-toggle input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--yf-text); }
+.st-toggle > span { display: grid; gap: 2px; font-size: 14.5px; }
+.st-toggle .yf-muted { font-size: 13px; }
+.st-settings > .yf-small { margin-top: 20px; }
+
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }
   .st-get { flex-wrap: wrap; }

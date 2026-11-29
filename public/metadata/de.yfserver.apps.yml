@@ -1,0 +1,13 @@
+Categories:
+  - System
+License: Proprietary
+AuthorName: Yannik Fröhlich
+WebSite: https://apps.yfserver.de
+Name: yfserver Apps
+Summary: Alle Apps von yfserver an einem Ort, Updates kommen von selbst
+Description: |-
+  Der App-Store für die Apps von Yannik Fröhlich: installieren, aktualisieren und öffnen an einer Stelle,
+  im Design von yfserver.de.
+
+  Prüft die Signatur des Stores und jeder APK, sucht im Hintergrund nach Updates und installiert sie ab
+  Android 12 ohne Rückfrage. Private Apps erscheinen nach der Anmeldung mit Benutzer und Passwort.

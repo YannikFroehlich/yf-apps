@@ -1,0 +1,58 @@
+name: Release app
+
+# Builds the Android app "yfserver Apps" (android/ + the UI in web/) and publishes it as release "latest"
+# (yfserver-apps.apk); then the store update picks it up, so the app updates itself like every other app.
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "web/**", ".github/workflows/release-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Base64 of the app's release key (PKCS12, alias yfserverapps) and its password, see README.
+      KEYSTORE_BASE64: ${{ secrets.APP_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: yfserverapps
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # versionCode = commit count
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Require the release key
+        if: env.KEYSTORE_BASE64 == ''
+        run: |
+          echo "::error::Secrets APP_KEYSTORE_BASE64 / APP_KEYSTORE_PASSWORD missing (see README)."
+          exit 1
+      - name: Build signed APK
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/app.p12"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/app.p12"
+          cd android && bash gradlew assembleRelease --console=plain
+          rm -f "$RUNNER_TEMP/app.p12"
+          cp build/outputs/apk/release/*-release.apk ../yfserver-apps.apk
+      - name: Replace release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest yfserver-apps.apk --target "$GITHUB_SHA" --latest \
+            --title "yfserver Apps" --notes "Built from $GITHUB_SHA. Install it from https://apps.yfserver.de."
+      - name: Publish to the store now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --ref main

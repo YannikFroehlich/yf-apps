@@ -8,3 +8,7 @@ dl/
 node_modules/
 */icon.png
 dist/
+android/local.properties
+android/build/
+android/.gradle/
+android/.kotlin/

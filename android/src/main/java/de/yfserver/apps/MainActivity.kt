@@ -1,0 +1,173 @@
+package de.yfserver.apps
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+/** Shows the store UI (../web, the same files as apps.yfserver.de) and gives it window.YFNative. */
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var pendingInstall: String? = null
+    private val assets by lazy {
+        WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val background = if (dark) 0xFF0A0A0B.toInt() else 0xFFFAFAF9.toInt()
+        web = WebView(this).apply {
+            setBackgroundColor(background)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true // theme choice of yfserver.js
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            addJavascriptInterface(Bridge(), "YFNative")
+            webViewClient = Client()
+        }
+        // Edge to edge: the page background runs behind the system bars, the content stays clear of them.
+        val root = FrameLayout(this).apply { setBackgroundColor(background); addView(web) }
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            } else @Suppress("DEPRECATION") {
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+        setContentView(root)
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        } else if (!dark) @Suppress("DEPRECATION") {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+            }
+        }
+
+        Installer.finished = { pkg -> runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, null); yfStore.refresh()") } }
+        UpdateJob.schedule(this)
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        refresh()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the "install unknown apps" setting, or apps were removed elsewhere
+        pendingInstall?.let { if (packageManager.canRequestPackageInstalls()) { pendingInstall = null; install(it) } }
+        js("window.yfStore && yfStore.refresh()")
+    }
+
+    @Deprecated("Android 12 and older")
+    override fun onBackPressed() = back()
+
+    private fun back() {
+        if (web.canGoBack()) web.goBack() else finish()
+    }
+
+    private fun js(code: String) = web.evaluateJavascript(code, null)
+
+    private fun refresh() = thread {
+        Repos.refresh(this)
+        runOnUiThread { js("window.yfStore && yfStore.refresh()") }
+    }
+
+    private fun install(pkg: String) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            // Android asks once whether this app may install apps
+            pendingInstall = pkg
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        Installer.install(this, pkg) { fraction ->
+            runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, ${fraction ?: "null"})") }
+        }
+    }
+
+    private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            val url = request.url.toString()
+            if (url.startsWith("${Repos.PRIVATE_BASE}/")) {
+                return try { Repos.fetchPrivate(this@MainActivity, url) } catch (e: Exception) { null }
+            }
+            return assets.shouldInterceptRequest(request.url)
+        }
+
+        // Everything outside the bundled UI (GitHub, yfserver.de, screenshots) opens in the browser.
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            if (request.url.host == "appassets.androidplatform.net") return false
+            try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (e: Exception) { }
+            return true
+        }
+    }
+
+    /** window.YFNative, see the contract at the top of web/app.js. Runs on a WebView thread. */
+    private inner class Bridge {
+        private val ctx get() = this@MainActivity
+
+        @JavascriptInterface fun repos() = Repos.reposJson(ctx)
+        @JavascriptInterface fun installed() = Repos.installedJson(ctx)
+        @JavascriptInterface fun install(pkg: String) = runOnUiThread { ctx.install(pkg) }
+        @JavascriptInterface fun open(pkg: String) = runOnUiThread {
+            packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
+        }
+        @JavascriptInterface fun check() { refresh() }
+
+        @JavascriptInterface fun account(): String = JSONObject()
+            .put("user", Account.user(ctx) ?: JSONObject.NULL)
+            .put("loggedIn", Account.credentials(ctx) != null)
+            .put("error", Repos.loginError ?: JSONObject.NULL)
+            .toString()
+
+        @JavascriptInterface fun login(user: String, pass: String) {
+            Account.save(ctx, user.trim(), pass)
+            Repos.loginError = null
+            refresh()
+        }
+
+        @JavascriptInterface fun logout() {
+            Account.clear(ctx)
+            Repos.forget(ctx, Repos.all.first { it.private })
+            Repos.loginError = null
+            runOnUiThread { js("yfStore.refresh()") }
+        }
+
+        @JavascriptInterface fun settings(): String = JSONObject()
+            .put("autoUpdate", Prefs.autoUpdate(ctx))
+            .put("wifiOnly", Prefs.wifiOnly(ctx))
+            .put("silentPossible", Build.VERSION.SDK_INT >= 31)
+            .put("version", packageManager.getPackageInfo(packageName, 0).versionName)
+            .toString()
+
+        @JavascriptInterface fun setSetting(key: String, value: Boolean) {
+            Prefs.set(ctx, key, value)
+            UpdateJob.schedule(ctx)
+        }
+    }
+}

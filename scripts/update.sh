@@ -20,7 +20,9 @@ for target in public private; do
   while read -r t repo pattern; do
     [ "$t" = "$target" ] || continue
     d="dl/${repo#*/}"
-    gh release download -R "$repo" -p "$pattern" -D "$d"
+    # This repo's own release (the store app) is read with the workflow token, the others with APPS_READ_TOKEN.
+    [ "$repo" = "${GITHUB_REPOSITORY:-}" ] && token=$OWN_TOKEN || token=$GH_TOKEN
+    GH_TOKEN=$token gh release download -R "$repo" -p "$pattern" -D "$d" || { echo "::warning::$repo: no release with $pattern"; continue; }
     for apk in "$d"/*.apk; do
       badging=$("$aapt2" dump badging "$apk" | head -1)
       pkg=$(sed -E "s/^package: name='([^']+)'.*/\1/" <<<"$badging")

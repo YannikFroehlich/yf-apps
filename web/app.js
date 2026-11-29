@@ -3,6 +3,8 @@
 //   YFNative.repos()      -> JSON [{id, base, index}], both repos, index already verified against the repo key
 //   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
 //   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
+//   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
+//   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
 // window.yfStore.progress(pkg, fraction | null) while an APK downloads and installs.
 (() => {
@@ -62,7 +64,8 @@
     try {
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
-        apps = toApps(JSON.parse(native.repos() || '[]'));
+        const repos = JSON.parse(native.repos() || '[]');
+        apps = repos.length ? toApps(repos) : null; // first start: nothing cached yet, the app fetches and calls refresh()
       } else {
         const res = await fetch(`${REPO}/index-v2.json`, { cache: 'no-cache' });
         if (!res.ok) throw new Error(res.status);
@@ -115,7 +118,34 @@
         ${updates.length > 1 ? `<button class="yf-btn is-primary is-inline yf-rise st-all" style="--i:4" type="button" data-act="update-all">Alle aktualisieren</button>` : ''}
         ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>yfserver Apps fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
       </section>
-      <main class="yf-grid">${shown.map(card).join('')}</main>`;
+      <main class="yf-grid">${shown.map(card).join('')}</main>
+      ${native ? appSettings() : ''}`;
+  }
+
+  // Android app only: login for the private repo and the update settings
+  function appSettings() {
+    const acc = JSON.parse(native.account());
+    const set = JSON.parse(native.settings());
+    const login = acc.loggedIn
+      ? `<p class="st-line">Angemeldet als <b>${esc(acc.user)}</b>. Private Apps erscheinen oben mit „privat“.
+          <button class="yf-link st-retry" type="button" data-act="logout">Abmelden</button></p>
+         ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}`
+      : `<form class="st-login" data-form="login" autocomplete="on">
+          <p class="yf-sub">Für die privaten Apps mit Benutzer und Passwort des privaten Repos anmelden.</p>
+          <div class="yf-field"><label for="st-user">Benutzer</label><input id="st-user" name="user" autocomplete="username" autocapitalize="none" placeholder=" " required></div>
+          <div class="yf-field"><label for="st-pass">Passwort</label><input id="st-pass" name="pass" type="password" autocomplete="current-password" placeholder=" " required></div>
+          <button class="yf-btn is-primary" type="submit">Anmelden</button>
+        </form>`;
+    const toggle = (key, title, hint) => `<label class="st-toggle"><input type="checkbox" data-set="${key}"${set[key] ? ' checked' : ''}>
+        <span><b>${title}</b><span class="yf-muted">${hint}</span></span></label>`;
+    return `<section class="st-settings">
+        <h2 class="st-h2">Private Apps</h2>
+        ${login}
+        <h2 class="st-h2">Einstellungen</h2>
+        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Für Apps, die über yfserver Apps installiert wurden. Sonst kommt eine Benachrichtigung.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
+        ${toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')}
+        <p class="yf-small yf-faint">yfserver Apps ${esc(set.version)} · sucht alle 6 Stunden nach Updates</p>
+      </section>`;
   }
 
   function card(app, i) {
@@ -180,7 +210,15 @@
   function render() {
     const pkg = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const app = pkg && apps?.find((a) => a.pkg === pkg);
+    // Keep what was typed into the login form across re-renders (progress, refresh)
+    const typed = [...view.querySelectorAll('[data-form] input')].map((i) => [i.id, i.value, i === document.activeElement]);
     view.innerHTML = app ? detail(app) : overview();
+    for (const [id, value, focused] of typed) {
+      const input = document.getElementById(id);
+      if (!input) continue;
+      input.value = value;
+      if (focused) input.focus();
+    }
     document.title = app ? `${app.name} · yfserver Apps` : 'Apps · yfserver';
     glow(app ? app.color : null);
     // Card spotlight and light color, as yfserver.js does for static cards
@@ -209,6 +247,18 @@
     else if (act === 'install') native?.install(pkg);
     else if (act === 'open') native?.open(pkg);
     else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
+    else if (act === 'logout') native?.logout();
+  });
+  view.addEventListener('submit', (e) => {
+    if (e.target.dataset.form !== 'login') return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    native?.login(String(f.get('user')), String(f.get('pass')));
+    e.target.reset();
+  });
+  view.addEventListener('change', (e) => {
+    const key = e.target.dataset?.set;
+    if (key) native?.setSetting(key, e.target.checked);
   });
   document.getElementById('refresh')?.addEventListener('click', () => native?.check());
   addEventListener('hashchange', render);

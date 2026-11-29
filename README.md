@@ -29,6 +29,13 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 - Design: copy of the yfserver design system in `web/yfserver/` (source `yfserver-infra/design/`, copy again after a change); store additions in `store.css` (prefix `st-`). `build.sh` puts content hashes on the CSS/JS links. Local preview: yfserver-infra `.claude/launch.json` → `apps-web` (port 4324).
 - App colors live in `COLORS` in `app.js`; icons and screenshots come from `<repo>/metadata/<applicationId>/en-US/` (`icon.png`, `phoneScreenshots/*.jpg`; fdroid takes PNG/JPEG only and no longer extracts icons from APKs).
 
+## Android app "yfserver Apps" (`android/`)
+
+- Kotlin, `de.yfserver.apps`, minSdk 29. `MainActivity` shows `../web` from the assets (WebViewAssetLoader, `https://appassets.androidplatform.net/assets/`) and provides `window.YFNative` (contract at the top of `web/app.js`).
+- `Repos.kt`: fetches `entry.jar`, accepts it only when signed with the pinned repo key (`FINGERPRINT`), checks `index-v2.json` against the hash in `entry.json` and refuses an older timestamp (rollback). The verified index is cached (offline). The repo password is only ever sent to `/private/repo/`; private icons go through `shouldInterceptRequest`.
+- `Installer.kt`: APK download, SHA-256 against the index, `PackageInstaller` (Android 12+: `USER_ACTION_NOT_REQUIRED`, 14+: update ownership). `UpdateJob.kt`: JobScheduler every 6 h (Wi-Fi only by default), installs updates of apps it installed itself, notifies about the rest. `Account.kt`: private repo login, encrypted with an Android Keystore key.
+- Build locally: `cd android; .\gradlew.bat assembleDebug` (needs `local.properties` with `sdk.dir`). Release: `.github/workflows/release-app.yml` on changes in `android/` or `web/` builds the signed APK (versionCode = commit count), replaces release `latest` (`yfserver-apps.apk`) and runs the store update, so the app updates itself through its own store.
+
 ## Secrets (repository secrets of this repo, never in git)
 
 | Secret | What |
@@ -36,6 +43,7 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 | `FDROID_KEYSTORE_BASE64`, `FDROID_KEYSTORE_PASSWORD` | repo signing key (PKCS12, alias `yfapps`). Clients pin its fingerprint: losing it means every phone has to add the repo again. Keep an offline copy. |
 | `APPS_READ_TOKEN` | fine-grained GitHub token, read-only "Contents" on the app repos (private releases). Expires, renew it. |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token, "Object Read & Write" on the two buckets. |
+| `APP_KEYSTORE_BASE64`, `APP_KEYSTORE_PASSWORD` | release key of the app "yfserver Apps" (PKCS12, alias `yfserverapps`). Losing it means the app cannot update itself anymore. Keep an offline copy. |
 
 ## Adding an app
 
