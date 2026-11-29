@@ -7,3 +7,4 @@ dl/
 .wrangler/
 node_modules/
 */icon.png
+dist/

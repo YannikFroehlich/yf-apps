@@ -122,7 +122,7 @@
     const s = native ? state(app) : null;
     const dot = s ? `<span class="yf-dot${s.key === 'update' ? ' is-warn' : s.key === 'new' ? ' st-off' : ''}"></span>` : '';
     return `<article class="yf-app yf-rise" style="--i:${i + 5}; --app: ${app.color}">
-        <img src="${esc(app.icon)}" alt="" loading="lazy">
+        <img src="${esc(app.icon)}" alt="">
         <div><a class="yf-app-name" href="#/${esc(app.pkg)}">${esc(app.name)}</a><span class="yf-app-desc">${esc(app.summary)}</span></div>
         <span class="yf-app-go" aria-hidden="true">→</span>
         <div class="yf-app-foot">
@@ -145,7 +145,9 @@
       app.source && ['Quellcode', `<a class="yf-link" href="${esc(app.source)}">GitHub ↗</a>`],
       app.web && ['Projekt', `<a class="yf-link" href="${esc(app.web)}">${esc(app.web.replace(/^https:\/\//, ''))} ↗</a>`],
     ].filter(Boolean);
-    const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim())}</p>`).join('');
+    // Plain text from the metadata: blank lines are paragraphs, https URLs become links
+    const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]*[^\s<.,)]/g, (u) => `<a href="${u}">${u.replace(/^https:\/\//, '')}</a>`);
+    const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${linkify(p.trim())}</p>`).join('');
     return `<a class="yf-back yf-rise" style="--i:1" href="#/">← Alle Apps</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(app.icon)}" alt="">
