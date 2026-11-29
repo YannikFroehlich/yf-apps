@@ -1,0 +1,8 @@
+# Built by scripts/update.sh, the real repos live in R2
+*/repo/
+*/archive/
+*/tmp/
+*/keystore.p12
+dl/
+.wrangler/
+node_modules/

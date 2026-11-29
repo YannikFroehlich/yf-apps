@@ -1,0 +1,46 @@
+name: Update repos
+
+on:
+  # ponytail: polling every 2 hours instead of a dispatch from every app repo (would need a token in each);
+  # run it by hand for an immediate update.
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secrets
+        if: env.FDROID_KEYSTORE_BASE64 == ''
+        run: |
+          echo "::error::Secrets missing (FDROID_KEYSTORE_BASE64, FDROID_KEYSTORE_PASSWORD, APPS_READ_TOKEN, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY), see README."
+          exit 1
+      - name: Restore repo signing key
+        run: |
+          for d in public private; do
+            echo "$FDROID_KEYSTORE_BASE64" | base64 -d > "$d/keystore.p12"
+            chmod 600 "$d/keystore.p12" "$d/config.yml"
+          done
+      - name: Build and publish
+        run: bash scripts/update.sh
+        env:
+          GH_TOKEN: ${{ secrets.APPS_READ_TOKEN }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://6667ac3e28299f2e720c317a56e9a000.r2.cloudflarestorage.com
+          FORCE: ${{ github.event_name == 'schedule' && '0' || '1' }}
+      - name: Remove signing key
+        if: always()
+        run: rm -f public/keystore.p12 private/keystore.p12

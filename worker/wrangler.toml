@@ -1,0 +1,17 @@
+name = "yf-apps-repo"
+main = "index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "repo.yfserver.de", custom_domain = true }]
+
+[vars]
+REPO_USER = "yannik"
+# REPO_PASSWORD is a secret: npx wrangler secret put REPO_PASSWORD
+
+[[r2_buckets]]
+binding = "PUBLIC"
+bucket_name = "yf-apps"
+
+[[r2_buckets]]
+binding = "PRIVATE"
+bucket_name = "yf-apps-private"

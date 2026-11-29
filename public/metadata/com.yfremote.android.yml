@@ -1,0 +1,16 @@
+Categories:
+  - System
+License: Proprietary
+AuthorName: Yannik Fröhlich
+WebSite: https://yfserver.de/projects/yfremote/
+SourceCode: https://github.com/YannikFroehlich/YFRemote.Server
+IssueTracker: https://github.com/YannikFroehlich/YFRemote.Server/issues
+Name: YFRemote
+Summary: Handy als Fernbedienung, Touchpad und Controller für den PC
+Description: |-
+  Steuert einen Windows-PC mit YFRemote.Server über das lokale Netzwerk: Fernbedienung mit Medienleiste,
+  Touchpad und Tastatur, Bildschirmansicht, Controller-Modus (virtueller Xbox-Controller), OBS, Lautstärkemixer
+  und Präsentationen.
+
+  Findet PCs im Netzwerk selbst, weckt sie per Wake-on-LAN und meldet sich per Bluetooth als Gamepad an.
+  Der Server für Windows steht auf https://github.com/YannikFroehlich/YFRemote.Server/releases.

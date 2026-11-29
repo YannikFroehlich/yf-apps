@@ -1,0 +1,10 @@
+Categories:
+  - Games
+License: Proprietary
+AuthorName: Yannik Fröhlich
+SourceCode: https://github.com/YannikFroehlich/frontline-forge
+IssueTracker: https://github.com/YannikFroehlich/frontline-forge/issues
+Name: Frontline Forge
+Summary: Actionspiel mit modularem Waffensystem
+Description: |-
+  Android-Actionspiel mit modularem Waffensystem, gebaut mit Godot 4.
