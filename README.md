@@ -1,6 +1,6 @@
 # yf-apps
 
-Own F-Droid repositories for Yannik's Android apps, plus (later) the web store at apps.yfserver.de.
+Own F-Droid repositories for Yannik's Android apps (public repo: no secrets in files, they are repository secrets), plus (later) the web store at apps.yfserver.de.
 Plan and background: `PLAN-app-store.md` in yfserver-infra.
 
 | Repo | URL for the F-Droid client | Apps |
@@ -14,7 +14,7 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 ## How it works
 
 - `apps.tsv` lists every app: repo, GitHub repository, APK asset pattern of its latest release.
-- `.github/workflows/update.yml` runs every 2 hours, on every push and by hand. `scripts/update.sh` downloads the newest APK
+- `.github/workflows/update.yml` runs every 15 minutes (repo is public, so Actions minutes are free; GitHub pauses schedules after 60 days without a commit, re-enable under Actions), on every push and by hand. `scripts/update.sh` downloads the newest APK
   of each app, and only if a version is new: syncs the published APKs from R2, runs `fdroid update` (signs the index with the
   repo key) and uploads the result. `archive_older: 3` keeps the 3 newest versions per app.
 - R2 buckets `yf-apps` (public repo) and `yf-apps-private`, both private buckets. `worker/` (Cloudflare Worker

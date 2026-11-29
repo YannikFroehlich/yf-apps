@@ -1,10 +1,11 @@
 name: Update repos
 
 on:
-  # ponytail: polling every 2 hours instead of a dispatch from every app repo (would need a token in each);
-  # run it by hand for an immediate update.
+  # Polling every 15 minutes instead of a dispatch from every app repo (would need a token in each). Free because the
+  # repo is public. GitHub disables schedules in public repos after 60 days without a commit: then re-enable it under
+  # Actions → Update repos. Run it by hand for an immediate update.
   schedule:
-    - cron: "23 */2 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
