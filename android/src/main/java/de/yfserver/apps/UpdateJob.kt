@@ -37,7 +37,8 @@ class UpdateJob : JobService() {
                 .setRequiredNetworkType(if (Prefs.wifiOnly(ctx)) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build()
-            ctx.getSystemService(JobScheduler::class.java).schedule(job)
+            // A refused job must never keep the store from opening
+            try { ctx.getSystemService(JobScheduler::class.java).schedule(job) } catch (e: Exception) { android.util.Log.w("UpdateJob", "schedule: $e") }
         }
 
         fun run(ctx: Context) {
