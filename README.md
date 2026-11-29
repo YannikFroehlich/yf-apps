@@ -22,6 +22,13 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
   the latter only with HTTP Basic auth (user `REPO_USER` in `wrangler.toml`, password secret `REPO_PASSWORD`).
 - Metadata per app: `<repo>/metadata/<applicationId>.yml` (name, summary, description, links). Icons come from the APKs.
 
+## Web store and app UI (`web/`)
+
+- One static UI for both: the web store at **https://apps.yfserver.de** (Cloudflare Pages project `yf-apps-web`, Git integration, build `sh web/build.sh`, output `dist`; every push deploys) and, unchanged, the Android app "yfserver Apps" (Phase 4), which shows `web/` from its assets in a WebView.
+- `app.js` reads `index-v2.json` live from repo.yfserver.de (the worker sends CORS for the public repo), so a new release shows up without a deploy. In the browser: public apps, APK download. In the app: both repos and install/update through `window.YFNative` (contract at the top of `app.js`).
+- Design: copy of the yfserver design system in `web/yfserver/` (source `yfserver-infra/design/`, copy again after a change); store additions in `store.css` (prefix `st-`). `build.sh` puts content hashes on the CSS/JS links. Local preview: yfserver-infra `.claude/launch.json` → `apps-web` (port 4324).
+- App colors live in `COLORS` in `app.js`; icons and screenshots come from `<repo>/metadata/<applicationId>/en-US/` (`icon.png`, `phoneScreenshots/*.jpg`; fdroid takes PNG/JPEG only and no longer extracts icons from APKs).
+
 ## Secrets (repository secrets of this repo, never in git)
 
 | Secret | What |
