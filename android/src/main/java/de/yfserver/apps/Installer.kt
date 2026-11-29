@@ -1,5 +1,8 @@
 package de.yfserver.apps
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -7,35 +10,45 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.util.Log
-import android.widget.Toast
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /**
  * Downloads an APK from the store, checks its SHA-256 against the verified index and installs it with
  * PackageInstaller. On Android 12+ updates of apps this store installed need no confirmation.
+ * Every install shows a notification with its progress and result.
  */
 object Installer {
     private val pool = Executors.newSingleThreadExecutor()
     /** Set by MainActivity: an install finished (or failed) for this package. */
     @Volatile var finished: ((String) -> Unit)? = null
 
-    fun install(ctx: Context, pkg: String, progress: (Float?) -> Unit = {}) {
+    /** Returns when the APK is handed to Android; the result arrives in InstallReceiver. */
+    fun install(ctx: Context, pkg: String, progress: (Float?) -> Unit = {}): Future<*> {
         val app = ctx.applicationContext
         progress(0f)
-        pool.execute {
+        return pool.submit {
+            var name = pkg
             try {
                 val v = Repos.latest(app)[pkg] ?: throw IllegalStateException("$pkg is not in the store")
+                name = v.name
+                Notify.progress(app, pkg, name, 0)
                 val apk = File(app.cacheDir, "$pkg.apk")
                 var last = -1
                 Repos.download(app, v.url, apk) { done, total ->
                     val pct = if (total > 0) (done * 100 / total).toInt() else 0
-                    if (pct != last) { last = pct; progress(pct / 100f) }
+                    if (pct != last) {
+                        last = pct
+                        progress(pct / 100f)
+                        if (pct % 2 == 0) Notify.progress(app, pkg, name, pct)
+                    }
                 }
                 if (!Repos.sha256(apk).equals(v.sha256, ignoreCase = true)) {
                     apk.delete()
-                    throw SecurityException("APK hash does not match the index")
+                    throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
                 }
+                Notify.progress(app, pkg, name, null) // installing
                 val installer = app.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(pkg)
@@ -50,7 +63,7 @@ object Installer {
                             session.fsync(out)
                         }
                     }
-                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg)
+                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     session.commit(pending.intentSender)
@@ -58,7 +71,7 @@ object Installer {
                 apk.delete()
             } catch (e: Exception) {
                 Log.w("Installer", "$pkg: $e")
-                android.os.Handler(app.mainLooper).post { Toast.makeText(app, "Download fehlgeschlagen: ${e.message}", Toast.LENGTH_LONG).show() }
+                Notify.result(app, pkg, "$name: Update fehlgeschlagen", e.message ?: e.toString())
                 progress(null)
                 finished?.invoke(pkg)
             }
@@ -69,20 +82,85 @@ object Installer {
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val pkg = intent.getStringExtra("pkg") ?: return
+        val name = intent.getStringExtra("name") ?: pkg
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 // First install, or an update of an app another installer put on the phone: Android asks once.
-                val confirm = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                    else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(ctx::startActivity)
+                val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                    else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
+                // From the background Android may not show the dialog directly, so the notification opens it too.
+                Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
+                    PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                try { ctx.startActivity(confirm) } catch (e: Exception) { }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                    PendingIntent.getActivity(ctx, pkg.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
+                }
+                Notify.result(ctx, pkg, "$name aktualisiert", "Version aus yfserver Apps installiert", open)
+                Installer.finished?.invoke(pkg)
             }
             else -> {
-                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
-                    val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status"
-                    Toast.makeText(ctx, "Installation fehlgeschlagen: $msg", Toast.LENGTH_LONG).show()
-                }
+                if (status == PackageInstaller.STATUS_FAILURE_ABORTED) Notify.cancel(ctx, pkg)
+                else Notify.result(ctx, pkg, "$name: Update fehlgeschlagen",
+                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status")
                 Installer.finished?.invoke(pkg)
             }
         }
     }
+}
+
+/** One notification per app: progress while downloading and installing, then the result. */
+object Notify {
+    private const val PROGRESS = "installs"
+    const val UPDATES = "updates"
+
+    private fun nm(ctx: Context): NotificationManager {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannels(listOf(
+            NotificationChannel(PROGRESS, "Installationen", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(UPDATES, "Updates und Ergebnisse", NotificationManager.IMPORTANCE_DEFAULT),
+        ))
+        return nm
+    }
+
+    private fun openStore(ctx: Context) =
+        PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+
+    /** percent null = installing (indeterminate bar). */
+    fun progress(ctx: Context, pkg: String, name: String, percent: Int?) {
+        nm(ctx).notify(pkg.hashCode(), Notification.Builder(ctx, PROGRESS)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(if (percent == null) "$name wird installiert" else "$name wird geladen")
+            .setContentText(if (percent == null) "Gleich fertig …" else "$percent %")
+            .setProgress(100, percent ?: 0, percent == null)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openStore(ctx))
+            .build())
+    }
+
+    fun result(ctx: Context, pkg: String, title: String, text: String, tap: PendingIntent? = null) {
+        nm(ctx).notify(pkg.hashCode(), Notification.Builder(ctx, UPDATES)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(tap ?: openStore(ctx))
+            .build())
+    }
+
+    fun summary(ctx: Context, names: List<String>) {
+        val title = if (names.size == 1) "Update für ${names[0]}" else "${names.size} Updates verfügbar"
+        nm(ctx).notify(1, Notification.Builder(ctx, UPDATES)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(names.joinToString(", "))
+            .setAutoCancel(true)
+            .setContentIntent(openStore(ctx))
+            .build())
+    }
+
+    fun cancel(ctx: Context, pkg: String) = nm(ctx).cancel(pkg.hashCode())
 }

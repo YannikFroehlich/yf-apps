@@ -142,9 +142,9 @@
         <h2 class="st-h2">Private Apps</h2>
         ${login}
         <h2 class="st-h2">Einstellungen</h2>
-        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Für Apps, die über yfserver Apps installiert wurden. Sonst kommt eine Benachrichtigung.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
+        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über yfserver Apps kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
         ${toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')}
-        <p class="yf-small yf-faint">yfserver Apps ${esc(set.version)} · sucht alle 6 Stunden nach Updates</p>
+        <p class="yf-small yf-faint">yfserver Apps ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>
       </section>`;
   }
 
