@@ -8,6 +8,9 @@ Plan and background: `PLAN-app-store.md` in yfserver-infra.
 | public | `https://repo.yfserver.de/repo` | YFRemote, Frontline Forge |
 | private (user + password) | `https://repo.yfserver.de/private/repo` | YF Paint, SongQuiz |
 
+Repo key fingerprint (SHA-256, both repos): `0185EEC3AEB9C166BFF3AC52B9FE6FB4284D4F3205F811072D06FF3A0F960E1B`.
+Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166BFF3AC52B9FE6FB4284D4F3205F811072D06FF3A0F960E1B`.
+
 ## How it works
 
 - `apps.tsv` lists every app: repo, GitHub repository, APK asset pattern of its latest release.

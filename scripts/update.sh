@@ -46,6 +46,7 @@ for target in public private; do
   # Keep the versions already published, then add the new ones under fdroid's own file names.
   s3 sync "s3://$bucket/repo/" "$target/repo/" --exclude '*' --include '*.apk' --only-show-errors
   for n in "${new[@]}"; do cp "${n%%=*}" "$target/repo/${n#*=}"; done
+  mkdir -p "$target/repo/icons" && cp icon.png "$target/repo/icons/icon.png"  # repo icon (yfserver logo)
   (cd "$target" && fdroid update --pretty)
   rm -rf "$target/archive"
   s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
