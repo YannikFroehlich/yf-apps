@@ -20,6 +20,7 @@
     'io.github.yannikfroehlich.frontlineforge': '#ef4444',
     'de.yf.paint': '#ec4899',
     'com.yfroe.songquiz': '#f59e0b',
+    'org.stadttycoon.game': '#b45309',
     [STORE_APP]: '#22c55e',
   };
   // Android permissions in plain words; several technical ones share a label. null = internal, not shown.
