@@ -42,7 +42,6 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
           R2_ENDPOINT: https://6667ac3e28299f2e720c317a56e9a000.r2.cloudflarestorage.com
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # optional: user-facing changelogs (scripts/notes.py)
           FORCE: ${{ github.event_name == 'schedule' && '0' || '1' }}
       - name: Remove signing key
         if: always()

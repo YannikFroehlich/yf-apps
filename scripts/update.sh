@@ -11,7 +11,8 @@ s3() { aws s3 --endpoint-url "$R2_ENDPOINT" "$@"; }
 aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
 
 # "Was ist neu" per version: changelogs/<pkg>/<versionCode>.txt in the bucket (raw), rewritten for users into
-# <versionCode>.de / .en by scripts/notes.py, published as repo/changelogs.json and repo/changelogs-en.json.
+# <versionCode>.de / .en when someone writes a user-facing text by hand (put the file into the bucket), published
+# as repo/changelogs.json and repo/changelogs-en.json.
 # Written once per version:
 # - a release tagged with exactly this version (v1.2.3 or 1.2.3): its notes, without GitHub's PR boilerplate;
 # - otherwise (rolling "latest" release, rebuilt on every push), for the version of the current release: the commit
@@ -101,12 +102,10 @@ for target in public private; do
   done
   # fdroid only puts a changelog into the index for source-built apps (Builds:), so the store reads them from
   # repo/changelogs.json: {"<pkg>": {"<versionCode>": "text"}}. Display text only, not part of the signed index.
-  # Short user-facing texts (German .de, English .en) written once per version by scripts/notes.py (Claude API);
-  # changelogs.json (read by the store app and the German website) gets the German text, changelogs-en.json the
-  # English one, both falling back to the raw text.
-  python3 scripts/notes.py "$cl" "$target/metadata" || echo "::warning::notes.py failed, raw changelogs stay"
+  # Hand-written user-facing texts (German .de, English .en) win over the raw text: changelogs.json (read by the
+  # store app and the German website) gets the German one, changelogs-en.json the English one.
   # Written next to the repo and copied in after fdroid update: fdroid treats every file in repo/ as a
-  # package and fails on two identical ones (no notes yet = German and English the same).
+  # package and fails on two identical ones (no hand-written texts = German and English the same).
   python3 - "$cl" "$target" <<'PY'
 import json, pathlib, sys
 cl, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
