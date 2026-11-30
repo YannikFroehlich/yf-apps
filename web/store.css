@@ -9,7 +9,6 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-hero .yf-sub { font-size: 16px; max-width: 46ch; }
 .st-hero .yf-notice { margin-top: 22px; }
 .st-retry { margin-left: 6px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.st-all { margin-top: 24px; }
 
 /* "Get the store app" box (web only, once de.yfserver.apps is in the repo) */
 .st-get { display: flex; align-items: center; gap: 16px; margin-top: 28px; padding: 16px 18px; border-radius: 20px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 70%, transparent); max-width: 620px; }
@@ -76,6 +75,18 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or
 .st-toggle .yf-muted { font-size: 13px; }
 .st-pop-body > .yf-small { margin: 18px 0 0; }
 
+/* Start page (app): updates box above the app grid */
+.st-updates { margin: 0 0 8px; padding: 8px 18px 10px; border-radius: 24px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 70%, transparent); }
+.st-updates-head { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.st-updates-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+.st-updates-head .yf-faint { font-weight: 500; margin-left: 4px; }
+.st-up { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--yf-line); }
+.st-up img { display: block; width: 44px; height: 44px; border-radius: 12px; }
+.st-up-text { flex: 1; min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; }
+.st-up-text b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-up-text span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-up-btn { flex: none; min-width: 124px; height: 34px; font-size: 13px; }
+.st-h2-apps { margin-top: 36px; margin-bottom: 14px; }
 .st-perms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 /* Pull to refresh (app.js, Android app only). Body classes: ptr-pull (follows the finger, no transitions),
    ptr-waiting (repos are checked), ptr-result (shows the outcome), ptr-back (glides home); ptr-ready past the trigger.

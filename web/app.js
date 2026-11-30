@@ -134,10 +134,32 @@
         <p class="yf-eyebrow yf-rise" style="--i:1">${eyebrow}</p>
         <h1 class="yf-rise" style="--i:2">Apps.</h1>
         <p class="yf-sub yf-rise" style="--i:3">${native ? 'Alles an einem Ort, Updates kommen von selbst.' : 'Meine Android-Apps, signiert und immer in der neuesten Version.'}</p>
-        ${updates.length > 1 ? `<button class="yf-btn is-primary is-inline yf-rise st-all" style="--i:4" type="button" data-act="update-all">Alle aktualisieren</button>` : ''}
         ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>YFAppstore fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
       </section>
+      ${updatesList(shown)}
+      ${native && pending(shown).length ? '<h2 class="st-h2 st-h2-apps yf-rise" style="--i:5">Alle Apps</h2>' : ''}
       <main class="yf-grid">${shown.map(card).join('')}</main>`;
+  }
+
+  // Apps with a newer version, including those whose update is downloading right now (they stay in the list until done)
+  const pending = (list) => list.filter((a) => installed[a.pkg] != null && installed[a.pkg] < a.latest.manifest.versionCode);
+
+  // App only: "Updates" box on the start page, one row per app with old -> new version and its own button
+  function updatesList(list) {
+    const ups = native ? pending(list) : [];
+    if (!ups.length) return '';
+    const from = (a) => a.versions.find((v) => v.manifest.versionCode === installed[a.pkg])?.manifest.versionName;
+    const all = ups.filter((a) => busy[a.pkg] == null).length;
+    return `<section class="st-updates yf-rise" style="--i:4">
+        <div class="st-updates-head"><h2>Updates <span class="yf-faint">${ups.length}</span></h2>
+          ${all > 1 ? '<button class="yf-btn is-primary is-inline" type="button" data-act="update-all">Alle aktualisieren</button>' : ''}</div>
+        ${ups.map((a) => `<div class="st-up" style="--app: ${a.color}">
+          <a href="#/${esc(a.pkg)}"><img src="${esc(a.icon)}" alt=""></a>
+          <a class="st-up-text" href="#/${esc(a.pkg)}"><b>${esc(a.name)}</b>
+            <span class="yf-faint">${from(a) ? `${esc(from(a))} → ` : ''}${esc(a.latest.manifest.versionName)} · ${mb(a.latest.file.size)}</span></a>
+          ${actionButton(a, 'yf-btn is-inline st-up-btn')}
+        </div>`).join('')}
+      </section>`;
   }
 
   // Android app only: the popups behind the shield (login for the private repo) and gear (settings) icons
