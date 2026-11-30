@@ -76,6 +76,16 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or
 .st-toggle .yf-muted { font-size: 13px; }
 .st-pop-body > .yf-small { margin: 18px 0 0; }
 
+.st-perms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+/* Pull to refresh (app.js, Android app only) */
+.st-ptr { position: fixed; top: -48px; left: 50%; z-index: 10; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--yf-surface); border: 1px solid var(--yf-line); box-shadow: var(--yf-shadow); color: var(--yf-faint); transform: translate(-50%, 0); transition: transform .3s var(--yf-ease), color .2s; pointer-events: none; }
+.st-ptr svg { width: 20px; height: 20px; }
+.st-ptr.is-pulling { transition: color .2s; }
+.st-ptr.is-ready, .st-ptr.is-spinning { color: var(--yf-text); }
+.st-ptr.is-spinning { transform: translate(-50%, 72px); }
+.st-ptr.is-spinning svg { animation: st-spin .8s linear infinite; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }
   .st-get { flex-wrap: wrap; }

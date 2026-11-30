@@ -18,6 +18,25 @@
     'com.yfroe.songquiz': '#f59e0b',
     [STORE_APP]: '#22c55e',
   };
+  // Android permissions in plain words; several technical ones share a label. null = internal, not shown.
+  const PERMS = [
+    [/\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION$/, null],
+    [/^android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)$/, 'Internet'],
+    [/^android\.permission\.(REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION|ENFORCE_UPDATE_OWNERSHIP)$/, 'Apps installieren und aktualisieren'],
+    [/^android\.permission\.QUERY_ALL_PACKAGES$/, 'Installierte Apps sehen'],
+    [/^android\.permission\.FOREGROUND_SERVICE/, 'Im Hintergrund weiterlaufen'],
+    [/^android\.permission\.POST_NOTIFICATIONS$/, 'Benachrichtigungen'],
+    [/^android\.permission\.RECEIVE_BOOT_COMPLETED$/, 'Beim Gerätestart starten'],
+    [/^android\.permission\.VIBRATE$/, 'Vibration'],
+    [/^android\.permission\.BLUETOOTH/, 'Bluetooth'],
+    [/^android\.permission\.RECORD_AUDIO$/, 'Mikrofon'],
+    [/^android\.permission\.CAMERA$/, 'Kamera'],
+    [/^android\.permission\.(ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)$/, 'Standort'],
+    [/^android\.permission\.(READ|WRITE)_EXTERNAL_STORAGE$|^android\.permission\.READ_MEDIA_/, 'Fotos und Dateien'],
+  ];
+  const permissions = (manifest) => [...new Set([...(manifest.usesPermission || []), ...(manifest.usesPermissionSdk23 || [])]
+    .map(({ name }) => { const hit = PERMS.find(([re]) => re.test(name)); return hit ? hit[1] : name.split('.').pop(); })
+    .filter(Boolean))];
   const ANDROID = { 21: '5', 23: '6', 24: '7', 26: '8', 28: '9', 29: '10', 30: '11', 31: '12', 33: '13', 34: '14', 35: '15', 36: '16' };
 
   const native = window.YFNative;
@@ -180,6 +199,7 @@
     // Plain text from the metadata: blank lines are paragraphs, https URLs become links
     const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]*[^\s<.,)]/g, (u) => `<a href="${u}">${u.replace(/^https:\/\//, '')}</a>`);
     const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${linkify(p.trim())}</p>`).join('');
+    const perms = permissions(v.manifest);
     return `<a class="yf-back yf-rise" style="--i:1" href="#/">← Alle Apps</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(app.icon)}" alt="">
@@ -197,6 +217,8 @@
         <article class="yf-prose st-desc yf-rise" style="--i:4">${paragraphs}</article>
         <dl class="st-facts yf-rise" style="--i:5">${facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('')}</dl>
       </div>
+      <h2 class="st-h2 yf-rise" style="--i:6">Berechtigungen</h2>
+      <p class="st-perms yf-rise" style="--i:6">${perms.length ? perms.map((p) => `<span class="yf-chip">${esc(p)}</span>`).join('') : '<span class="yf-muted">Keine besonderen Berechtigungen</span>'}</p>
       <h2 class="st-h2 yf-rise" style="--i:6">Versionen</h2>
       <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver) => `
         <li class="yf-post"><span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
@@ -347,11 +369,42 @@
     el.addEventListener('submit', onSubmit);
     el.addEventListener('change', onChange);
   }
-  document.getElementById('refresh')?.addEventListener('click', () => native?.check());
   addEventListener('hashchange', render);
 
+  // Pull to refresh (app only): pull down at the top of the page, release past the line, the app checks the repos.
+  // Spins until the app calls refresh() back, at most 15 s.
+  const ptr = document.createElement('div');
+  ptr.className = 'st-ptr';
+  ptr.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
+  let pull = null, spinning = null;
+  const PULL = 70;
+  const ptrDone = () => { clearTimeout(spinning); spinning = null; ptr.className = 'st-ptr'; ptr.style.transform = ''; };
+  if (native) {
+    document.body.append(ptr);
+    addEventListener('touchstart', (e) => {
+      pull = scrollY <= 0 && !spinning && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 } : null;
+    }, { passive: true });
+    addEventListener('touchmove', (e) => {
+      if (!pull) return;
+      const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+      if (pull.d === 0 && Math.abs(dx) > Math.abs(dy)) { pull = null; return; } // sideways swipe (screenshots)
+      pull.d = Math.max(0, Math.min(dy * 0.5, PULL * 1.4));
+      ptr.className = 'st-ptr is-pulling' + (pull.d >= PULL ? ' is-ready' : '');
+      ptr.style.transform = `translate(-50%, ${pull.d}px) rotate(${pull.d * 4}deg)`;
+    }, { passive: true });
+    addEventListener('touchend', () => {
+      if (pull?.d >= PULL) {
+        ptr.className = 'st-ptr is-spinning';
+        ptr.style.transform = '';
+        spinning = setTimeout(ptrDone, 15000);
+        native.check();
+      } else if (!spinning) ptrDone();
+      pull = null;
+    });
+  }
+
   window.yfStore = {
-    refresh: load,
+    refresh() { if (spinning) setTimeout(ptrDone, 400); return load(); },
     progress(pkg, fraction) {
       if (fraction == null) delete busy[pkg]; else busy[pkg] = fraction;
       render();
