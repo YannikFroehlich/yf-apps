@@ -45,6 +45,8 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true // theme choice of yfserver.js
             settings.allowFileAccess = false
             settings.allowContentAccess = false
+            settings.setSupportZoom(false)
+            overScrollMode = View.OVER_SCROLL_NEVER // no stretch at the top/bottom edge, feels like an app, not a browser
             addJavascriptInterface(Bridge(), "YFNative")
             webViewClient = Client()
         }
