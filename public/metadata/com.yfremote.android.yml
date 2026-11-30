@@ -6,7 +6,7 @@ WebSite: https://yfserver.de/projects/yfremote/
 SourceCode: https://github.com/YannikFroehlich/YFRemote.Server
 IssueTracker: https://github.com/YannikFroehlich/YFRemote.Server/issues
 Name: YFRemote
-Summary: Fernzugriff auf deinen Windows-PC: Bildschirm, Maus, Tastatur und Controller
+Summary: "Fernzugriff auf deinen Windows-PC: Bildschirm, Maus, Tastatur und Controller"
 Description: |-
   Fernzugriff und Fernbedienung für Windows-PCs mit YFRemote.Server, wie eine Fernwartungs-App für die
   eigenen PCs.
