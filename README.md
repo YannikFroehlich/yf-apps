@@ -53,8 +53,12 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 
 ## Worker
 
+`.github/workflows/worker.yml` deploys `worker/` on every push to main that changes it (or by hand under
+Actions → Deploy worker). It needs the repository secret `CLOUDFLARE_API_TOKEN`, a Cloudflare API token from the
+template "Edit Cloudflare Workers". By hand (PowerShell blocks `npx.ps1`, so `npx.cmd`):
+
 ```powershell
 cd worker
-npx wrangler deploy
-npx wrangler secret put REPO_PASSWORD
+npx.cmd wrangler deploy
+npx.cmd wrangler secret put REPO_PASSWORD
 ```

@@ -1,0 +1,36 @@
+name: Deploy worker
+
+# Deploys worker/ (repo.yfserver.de) on every push to main that touches it. Needs the repository secret
+# CLOUDFLARE_API_TOKEN (Cloudflare template "Edit Cloudflare Workers"); without it the job only leaves a notice.
+# The secret REPO_PASSWORD of the worker itself stays in Cloudflare and is not touched by a deploy.
+on:
+  push:
+    branches: [main]
+    paths: [worker/**, .github/workflows/worker.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 6667ac3e28299f2e720c317a56e9a000
+    steps:
+      - name: Check secret
+        id: token
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::CLOUDFLARE_API_TOKEN missing, worker not deployed (README: Worker)."; fi
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+      - name: wrangler deploy
+        if: steps.token.outputs.ok == 'true'
+        working-directory: worker
+        run: npx --yes wrangler@4 deploy
