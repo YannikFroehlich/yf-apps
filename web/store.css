@@ -66,8 +66,6 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-notes .yf-prose h4:first-child { margin-top: 0; }
 .st-ver-act { margin-top: 10px; }
 .st-held { margin: 12px 0 0; }
-.st-beta { margin-left: 6px; vertical-align: 3px; }
-.st-beta-toggle { margin: 8px 0 6px; }
 
 /* Android app: popups for the private repo login (shield) and the settings (gear) in the header */
 html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or the screenshot viewer does not scroll */

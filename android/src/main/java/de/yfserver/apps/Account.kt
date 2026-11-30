@@ -66,10 +66,4 @@ object Prefs {
     fun heldJson(ctx: Context) = org.json.JSONObject().apply {
         prefs(ctx).all.forEach { (k, v) -> if (k.startsWith("hold:")) put(k.removePrefix("hold:"), v) }
     }.toString()
-
-    /** Beta channel per app: also offer (and auto-install) its beta versions. */
-    fun beta(ctx: Context, pkg: String) = prefs(ctx).getBoolean("beta:$pkg", false)
-    fun setBeta(ctx: Context, pkg: String, on: Boolean) = prefs(ctx).edit().putBoolean("beta:$pkg", on).apply()
-    fun betaJson(ctx: Context) = org.json.JSONArray(prefs(ctx).all.filter { (k, v) -> k.startsWith("beta:") && v == true }
-        .keys.map { it.removePrefix("beta:") }).toString()
 }
