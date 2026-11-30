@@ -118,15 +118,17 @@
         ${updates.length > 1 ? `<button class="yf-btn is-primary is-inline yf-rise st-all" style="--i:4" type="button" data-act="update-all">Alle aktualisieren</button>` : ''}
         ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>YFAppstore fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
       </section>
-      <main class="yf-grid">${shown.map(card).join('')}</main>
-      ${native ? appSettings() : ''}`;
+      <main class="yf-grid">${shown.map(card).join('')}</main>`;
   }
 
-  // Android app only: login for the private repo and the update settings
-  function appSettings() {
+  // Android app only: the popups behind the shield (login for the private repo) and gear (settings) icons
+  const popHead = (title) => `<div class="st-pop-head"><h2>${title}</h2>
+      <button class="yf-icon-btn" type="button" data-act="close-pop" title="Schließen" aria-label="Schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+
+  function loginPanel() {
     const acc = JSON.parse(native.account());
-    const set = JSON.parse(native.settings());
-    const login = acc.loggedIn
+    return popHead('Private Apps') + (acc.loggedIn
       ? `<p class="st-line">Angemeldet als <b>${esc(acc.user)}</b>. Private Apps erscheinen oben mit „privat“.
           <button class="yf-link st-retry" type="button" data-act="logout">Abmelden</button></p>
          ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}`
@@ -135,17 +137,17 @@
           <div class="yf-field"><label for="st-user">Benutzer</label><input id="st-user" name="user" autocomplete="username" autocapitalize="none" placeholder=" " required></div>
           <div class="yf-field"><label for="st-pass">Passwort</label><input id="st-pass" name="pass" type="password" autocomplete="current-password" placeholder=" " required></div>
           <button class="yf-btn is-primary" type="submit">Anmelden</button>
-        </form>`;
+        </form>`);
+  }
+
+  function settingsPanel() {
+    const set = JSON.parse(native.settings());
     const toggle = (key, title, hint) => `<label class="st-toggle"><input type="checkbox" data-set="${key}"${set[key] ? ' checked' : ''}>
         <span><b>${title}</b><span class="yf-muted">${hint}</span></span></label>`;
-    return `<section class="st-settings">
-        <h2 class="st-h2">Private Apps</h2>
-        ${login}
-        <h2 class="st-h2">Einstellungen</h2>
-        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
-        ${toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')}
-        <p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>
-      </section>`;
+    return popHead('Einstellungen')
+      + toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')
+      + toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')
+      + `<p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>`;
   }
 
   function card(app, i) {
@@ -210,15 +212,8 @@
   function render() {
     const pkg = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const app = pkg && apps?.find((a) => a.pkg === pkg);
-    // Keep what was typed into the login form across re-renders (progress, refresh)
-    const typed = [...view.querySelectorAll('[data-form] input')].map((i) => [i.id, i.value, i === document.activeElement]);
     view.innerHTML = app ? detail(app) : overview();
-    for (const [id, value, focused] of typed) {
-      const input = document.getElementById(id);
-      if (!input) continue;
-      input.value = value;
-      if (focused) input.focus();
-    }
+    renderPop();
     document.title = app ? `${app.name} · YFAppstore` : 'Apps · yfserver';
     glow(app ? app.color : null);
     // Card spotlight and light color, as yfserver.js does for static cards
@@ -288,7 +283,36 @@
     thumbs[i].style.visibility = '';
   }
 
-  view.addEventListener('click', (e) => {
+  // Login and settings popups (app only). Like the viewer they own a history entry, so Back closes them.
+  // While a dialog is open the page behind it does not scroll (store.css).
+  const pop = document.createElement('dialog');
+  pop.className = 'st-pop';
+  document.body.append(pop);
+  let popKind = null, popHtml = '', popShown = false;
+
+  // Re-rendered after refresh/progress only when its content changed, so typing in the login form survives.
+  function renderPop() {
+    if (!pop.open) return;
+    const html = popKind === 'login' ? loginPanel() : settingsPanel();
+    if (html !== popHtml) pop.innerHTML = `<div class="st-pop-body">${popHtml = html}</div>`; // padding sits on the body, so a tap on the dialog itself is outside the panel
+  }
+
+  function openPop(kind) {
+    if (!native || pop.open || shown) return;
+    popKind = kind;
+    popHtml = '';
+    popShown = true;
+    history.pushState(null, '');
+    pop.showModal();
+    renderPop();
+  }
+
+  pop.addEventListener('click', (e) => { if (e.target === pop && popShown) history.back(); }); // tap beside the panel
+  pop.addEventListener('cancel', (e) => { e.preventDefault(); if (popShown) history.back(); });
+  addEventListener('popstate', () => { if (popShown) { popShown = false; pop.close(); } });
+  document.querySelectorAll('[data-pop]').forEach((b) => b.addEventListener('click', () => openPop(b.dataset.pop)));
+
+  const onClick = (e) => {
     const shot = e.target.closest('.st-shots a');
     if (shot) {
       e.preventDefault();
@@ -305,18 +329,24 @@
     else if (act === 'open') native?.open(pkg);
     else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
     else if (act === 'logout') native?.logout();
-  });
-  view.addEventListener('submit', (e) => {
+    else if (act === 'close-pop' && popShown) history.back();
+  };
+  const onSubmit = (e) => {
     if (e.target.dataset.form !== 'login') return;
     e.preventDefault();
     const f = new FormData(e.target);
     native?.login(String(f.get('user')), String(f.get('pass')));
     e.target.reset();
-  });
-  view.addEventListener('change', (e) => {
+  };
+  const onChange = (e) => {
     const key = e.target.dataset?.set;
     if (key) native?.setSetting(key, e.target.checked);
-  });
+  };
+  for (const el of [view, pop]) {
+    el.addEventListener('click', onClick);
+    el.addEventListener('submit', onSubmit);
+    el.addEventListener('change', onChange);
+  }
   document.getElementById('refresh')?.addEventListener('click', () => native?.check());
   addEventListener('hashchange', render);
 

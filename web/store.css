@@ -55,18 +55,27 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-versions .yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: none; }
 .st-versions .yf-post:hover time { opacity: 1; }
 
-/* Android app: private repo login and settings below the cards */
-.st-settings { max-width: 520px; margin-top: 24px; }
-.st-settings .st-h2 { margin-top: 48px; }
+/* Android app: popups for the private repo login (shield) and the settings (gear) in the header */
+html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or the screenshot viewer does not scroll */
+.st-pop { width: min(440px, 100vw - 32px); max-width: none; max-height: calc(100dvh - 96px); margin: 72px auto auto; padding: 0; border: 1px solid var(--yf-line); border-radius: 24px; background: var(--yf-surface); color: var(--yf-text); box-shadow: var(--yf-shadow); overflow-y: auto; overscroll-behavior: contain;
+  opacity: 0; transform: translateY(-10px) scale(.97); transform-origin: 50% 0; transition: opacity .25s, transform .45s var(--yf-ease), overlay .45s allow-discrete, display .45s allow-discrete; }
+.st-pop[open] { opacity: 1; transform: none; }
+@starting-style { .st-pop[open] { opacity: 0; transform: translateY(-10px) scale(.97); } }
+.st-pop::backdrop { background: rgb(0 0 0 / 0); transition: background .3s, overlay .3s allow-discrete, display .3s allow-discrete; }
+.st-pop[open]::backdrop { background: rgb(0 0 0 / .45); }
+@starting-style { .st-pop[open]::backdrop { background: rgb(0 0 0 / 0); } }
+.st-pop-body { padding: 16px 20px 22px; }
+.st-pop-head { display: flex; align-items: center; gap: 8px; margin-right: -8px; }
+.st-pop-head h2 { flex: 1; margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
 .st-line { margin: 10px 0 0; font-size: 14.5px; }
 .st-login .yf-sub { font-size: 14.5px; margin-top: 8px; }
 .st-login .yf-btn { margin-top: 14px; }
-.st-settings .yf-notice { margin-top: 12px; }
+.st-pop .yf-notice { margin-top: 12px; }
 .st-toggle { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--yf-line); cursor: pointer; }
 .st-toggle input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--yf-text); }
 .st-toggle > span { display: grid; gap: 2px; font-size: 14.5px; }
 .st-toggle .yf-muted { font-size: 13px; }
-.st-settings > .yf-small { margin-top: 20px; }
+.st-pop-body > .yf-small { margin: 18px 0 0; }
 
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }
