@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" />
+    <!-- "Deinstallieren" and going back to an older version open Android's uninstall dialog. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!-- Which store apps are installed, and in which version. The store's apps come from its index, so they
          cannot be listed in <queries> ahead of time. Sideloaded app, no Play policy applies. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />

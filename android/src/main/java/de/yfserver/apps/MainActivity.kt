@@ -28,7 +28,10 @@ import kotlin.concurrent.thread
 /** Shows the store UI (../web, the same files as apps.yfserver.de) and gives it window.YFNative. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private var pendingInstall: String? = null
+    /** Waiting for the "install unknown apps" setting: package and version (null = newest). */
+    private var pendingInstall: Pair<String, Long?>? = null
+    /** Going back to an older version: waiting for the uninstall of the newer one. */
+    private var pendingDowngrade: Pair<String, Long>? = null
     private val assets by lazy {
         WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
     }
@@ -84,7 +87,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Back from the "install unknown apps" setting, or apps were removed elsewhere
-        pendingInstall?.let { if (packageManager.canRequestPackageInstalls()) { pendingInstall = null; install(it) } }
+        pendingInstall?.let { (pkg, code) -> if (packageManager.canRequestPackageInstalls()) { pendingInstall = null; install(pkg, code) } }
+        // Back from the uninstall dialog: install the older version, unless the user kept the app
+        pendingDowngrade?.let { (pkg, code) ->
+            pendingDowngrade = null
+            if (Repos.installedCode(packageManager, pkg) == null) install(pkg, code)
+        }
         js("window.yfStore && yfStore.refresh()")
     }
 
@@ -102,16 +110,31 @@ class MainActivity : Activity() {
         runOnUiThread { js("window.yfStore && yfStore.refresh()") }
     }
 
-    private fun install(pkg: String) {
+    /** code: an older version (the app is then held there, no automatic updates); null = the newest. */
+    private fun install(pkg: String, code: Long? = null) {
         if (!packageManager.canRequestPackageInstalls()) {
             // Android asks once whether this app may install apps
-            pendingInstall = pkg
+            pendingInstall = pkg to code
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
         }
-        Installer.install(this, pkg) { fraction ->
+        val newest = Repos.latest(this)[pkg]?.code
+        Prefs.hold(this, pkg, code?.takeIf { it != newest })
+        val have = Repos.installedCode(packageManager, pkg)
+        if (code != null && have != null && have > code) {
+            // Android cannot install an older version over a newer one: uninstall first (Android asks), then onResume installs.
+            pendingDowngrade = pkg to code
+            uninstall(pkg)
+            return
+        }
+        Installer.install(this, pkg, code) { fraction ->
             runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, ${fraction ?: "null"})") }
         }
+    }
+
+    /** Android's own uninstall dialog; the result shows in onResume (installed list refreshed). */
+    private fun uninstall(pkg: String) {
+        try { startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))) } catch (e: Exception) { pendingDowngrade = null }
     }
 
     private inner class Client : WebViewClient() {
@@ -138,6 +161,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun repos() = Repos.reposJson(ctx)
         @JavascriptInterface fun installed() = Repos.installedJson(ctx)
         @JavascriptInterface fun install(pkg: String) = runOnUiThread { ctx.install(pkg) }
+        /** code as a string: JS numbers would arrive as doubles. */
+        @JavascriptInterface fun installVersion(pkg: String, code: String) = runOnUiThread { ctx.install(pkg, code.toLong()) }
+        @JavascriptInterface fun uninstall(pkg: String) = runOnUiThread { Prefs.hold(ctx, pkg, null); ctx.uninstall(pkg) }
+        @JavascriptInterface fun held() = Prefs.heldJson(ctx)
         @JavascriptInterface fun open(pkg: String) = runOnUiThread {
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
         }

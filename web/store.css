@@ -52,6 +52,20 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-versions .yf-post:hover { background: none; }
 .st-versions .yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: none; }
 .st-versions .yf-post:hover time { opacity: 1; }
+/* Version list: "Was ist neu" folds open under each version, the action sits below it */
+.st-ver :is(.st-notes, .st-ver-act) { grid-column: 1 / -1; }
+.st-notes { margin-top: 8px; }
+.st-notes summary { width: fit-content; cursor: pointer; font-size: 13px; color: var(--yf-muted); list-style: none; }
+.st-notes summary::-webkit-details-marker { display: none; }
+.st-notes summary::before { content: "▸"; display: inline-block; width: 14px; transition: transform .2s; }
+.st-notes[open] summary::before { transform: rotate(90deg); }
+.st-notes .yf-prose { margin-top: 8px; padding-left: 14px; font-size: 14.5px; line-height: 1.6; color: var(--yf-muted); }
+.st-notes .yf-prose :is(p, ul) { margin: 0 0 .7em; }
+.st-notes .yf-prose ul { padding-left: 18px; }
+.st-notes .yf-prose h4 { margin: .9em 0 .3em; font-size: 13px; font-weight: 600; color: var(--yf-text); }
+.st-notes .yf-prose h4:first-child { margin-top: 0; }
+.st-ver-act { margin-top: 10px; }
+.st-held { margin: 12px 0 0; }
 
 /* Android app: popups for the private repo login (shield) and the settings (gear) in the header */
 html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or the screenshot viewer does not scroll */

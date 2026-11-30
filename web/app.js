@@ -3,6 +3,9 @@
 //   YFNative.repos()      -> JSON [{id, base, index}], both repos, index already verified against the repo key
 //   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
 //   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
+//   YFNative.installVersion(pkg, String(versionCode)): an older version (uninstalls a newer one first, Android asks;
+//     the app is then held: no automatic updates until it is updated by hand). YFNative.uninstall(pkg)
+//   YFNative.held()       -> JSON {packageName: versionCode} of the held apps (missing in store versions before 1.0.38)
 //   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
 //   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
@@ -47,6 +50,7 @@
   let apps = null;      // null = loading, [] = empty
   let failed = false;
   let installed = {};
+  let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
   const busy = {};      // packageName -> download/install progress 0..1
 
   // ---------- data ----------
@@ -83,6 +87,7 @@
     try {
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
+        held = JSON.parse(native.held?.() || '{}');
         const repos = JSON.parse(native.repos() || '[]');
         apps = repos.length ? toApps(repos) : null; // first start: nothing cached yet, the app fetches and calls refresh()
       } else {
@@ -102,6 +107,8 @@
     const have = installed[app.pkg];
     if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
     if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
+    const name = (code) => app.versions.find((v) => v.manifest.versionCode === code)?.manifest.versionName || code;
+    if (held[app.pkg] != null && have < app.latest.manifest.versionCode) return { key: 'held', text: `Bei ${name(have)} geblieben`, action: 'Aktualisieren' };
     if (have < app.latest.manifest.versionCode) return { key: 'update', text: `Update auf ${app.latest.manifest.versionName}`, action: 'Aktualisieren' };
     return { key: 'ok', text: `Installiert · ${app.latest.manifest.versionName}`, action: 'Öffnen' };
   }
@@ -142,7 +149,7 @@
   }
 
   // Apps with a newer version, including those whose update is downloading right now (they stay in the list until done)
-  const pending = (list) => list.filter((a) => installed[a.pkg] != null && installed[a.pkg] < a.latest.manifest.versionCode);
+  const pending = (list) => list.filter((a) => installed[a.pkg] != null && held[a.pkg] == null && installed[a.pkg] < a.latest.manifest.versionCode);
 
   // App only: "Updates" box on the start page, one row per app with old -> new version and its own button
   function updatesList(list) {
@@ -207,6 +214,42 @@
       </article>`;
   }
 
+  // Plain text from the metadata: https URLs become links
+  const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]*[^\s<.,)]/g, (u) => `<a href="${u}">${u.replace(/^https:\/\//, '')}</a>`);
+
+  // "Was ist neu" of a version (release notes or commit subjects, see scripts/update.sh): a small Markdown subset,
+  // blocks of "- "/"* " lines become lists, "### " a heading, **bold** and `code` inline.
+  function notesHtml(text) {
+    const inline = (t) => linkify(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    return text.trim().split(/\n\s*\n/).map((block) => {
+      const lines = block.trim().split('\n').filter((l) => !/^-{3,}$/.test(l.trim())); // "---" separators
+      if (!lines.length) return '';
+      block = lines.join('\n');
+      if (/^#+ /.test(lines[0]) && lines.length === 1) return `<h4>${inline(lines[0].replace(/^#+ /, ''))}</h4>`;
+      if (lines.every((l) => /^\s*[-*] /.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.replace(/^\s*[-*] /, ''))}</li>`).join('')}</ul>`;
+      return `<p>${inline(block.trim())}</p>`;
+    }).join('');
+  }
+
+  // A version in the list: what is new, and (app) "Installieren" for another version than the installed one
+  function versionRow(app, ver, i) {
+    const code = ver.manifest.versionCode, have = native ? installed[app.pkg] : null;
+    const notes = pick(ver.whatsNew);
+    let act = '';
+    if (!native) act = `<a class="yf-chip st-chip-act" href="${esc(app.base + ver.file.name)}" download>APK</a>`;
+    else if (have === code) act = '<span class="yf-chip">installiert</span>';
+    else if (i > 0 && app.pkg !== STORE_APP && typeof native.installVersion === 'function' && busy[app.pkg] == null) {
+      act = `<button class="yf-chip st-chip-act" type="button" data-act="install-version" data-pkg="${esc(app.pkg)}" data-code="${code}" data-name="${esc(ver.manifest.versionName)}">Diese installieren</button>`;
+    }
+    return `<li class="yf-post st-ver">
+        <span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
+        <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}</span>
+        <time>${date(ver.added)}</time>
+        ${notes ? `<details class="st-notes"${i === 0 ? ' open' : ''}><summary>Was ist neu</summary><div class="yf-prose">${notesHtml(notes)}</div></details>` : ''}
+        ${act ? `<div class="st-ver-act">${act}</div>` : ''}
+      </li>`;
+  }
+
   function detail(app) {
     const v = app.latest;
     const facts = [
@@ -219,7 +262,6 @@
       app.web && ['Projekt', `<a class="yf-link" href="${esc(app.web)}">${esc(app.web.replace(/^https:\/\//, ''))} ↗</a>`],
     ].filter(Boolean);
     // Plain text from the metadata: blank lines are paragraphs, https URLs become links
-    const linkify = (t) => esc(t).replace(/https:\/\/[^\s<]*[^\s<.,)]/g, (u) => `<a href="${u}">${u.replace(/^https:\/\//, '')}</a>`);
     const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${linkify(p.trim())}</p>`).join('');
     const perms = permissions(v.manifest);
     return `<a class="yf-back yf-rise" style="--i:1" href="#/">← Alle Apps</a>
@@ -232,8 +274,12 @@
       </section>
       <div class="st-actions yf-rise" style="--i:3">
         ${actionButton(app, 'yf-btn is-primary is-inline')}
+        ${native && installed[app.pkg] != null && app.pkg !== STORE_APP && typeof native.uninstall === 'function'
+          ? `<button class="yf-btn is-inline st-uninstall" type="button" data-act="uninstall" data-pkg="${esc(app.pkg)}">Deinstallieren</button>` : ''}
         ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
       </div>
+      ${native && held[app.pkg] != null && installed[app.pkg] < v.manifest.versionCode
+        ? '<p class="yf-small yf-faint st-held yf-rise" style="--i:3">Ältere Version installiert: automatische Updates sind für diese App pausiert, bis du sie aktualisierst.</p>' : ''}
       ${app.shots.length ? `<div class="st-shots yf-rise" style="--i:4">${app.shots.map((src) => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Screenshot" loading="lazy"></a>`).join('')}</div>` : ''}
       <div class="st-body">
         <article class="yf-prose st-desc yf-rise" style="--i:4">${paragraphs}</article>
@@ -242,11 +288,7 @@
       <h2 class="st-h2 yf-rise" style="--i:6">Berechtigungen</h2>
       <p class="st-perms yf-rise" style="--i:6">${perms.length ? perms.map((p) => `<span class="yf-chip">${esc(p)}</span>`).join('') : '<span class="yf-muted">Keine besonderen Berechtigungen</span>'}</p>
       <h2 class="st-h2 yf-rise" style="--i:6">Versionen</h2>
-      <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver) => `
-        <li class="yf-post"><span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
-          <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}</span>
-          <time>${date(ver.added)}</time></li>`).join('')}
-      </ul>`;
+      <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver, i) => versionRow(app, ver, i)).join('')}</ul>`;
   }
 
   // ---------- render + routing ----------
@@ -371,7 +413,15 @@
     if (act === 'retry') { apps = null; render(); load(); }
     else if (act === 'install') native?.install(pkg);
     else if (act === 'open') native?.open(pkg);
-    else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
+    else if (act === 'uninstall') {
+      if (confirm(`${apps.find((a) => a.pkg === pkg)?.name || pkg} deinstallieren? Die Daten der App gehen dabei verloren.`)) native?.uninstall(pkg);
+    } else if (act === 'install-version') {
+      const app = apps.find((a) => a.pkg === pkg), newer = installed[pkg] > Number(b.dataset.code);
+      const msg = `${app.name} ${b.dataset.name} installieren?`
+        + (newer ? `\n\nAndroid kann keine ältere Version über eine neuere installieren: ${app.name} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.` : '')
+        + '\n\nAutomatische Updates sind danach für diese App pausiert, bis du sie wieder aktualisierst.';
+      if (confirm(msg)) native.installVersion(pkg, b.dataset.code);
+    } else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
     else if (act === 'logout') native?.logout();
     else if (act === 'close-pop' && popShown) history.back();
   };

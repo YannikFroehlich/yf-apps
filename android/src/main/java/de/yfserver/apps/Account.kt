@@ -57,4 +57,13 @@ object Prefs {
     fun set(ctx: Context, key: String, value: Boolean) {
         if (key == "autoUpdate" || key == "wifiOnly") prefs(ctx).edit().putBoolean(key, value).apply()
     }
+
+    /** An app the user went back to an older version of: no automatic updates until they update it by hand. */
+    fun held(ctx: Context, pkg: String): Long? = prefs(ctx).getLong("hold:$pkg", -1).takeIf { it >= 0 }
+    fun hold(ctx: Context, pkg: String, code: Long?) = prefs(ctx).edit().apply {
+        if (code == null) remove("hold:$pkg") else putLong("hold:$pkg", code)
+    }.apply()
+    fun heldJson(ctx: Context) = org.json.JSONObject().apply {
+        prefs(ctx).all.forEach { (k, v) -> if (k.startsWith("hold:")) put(k.removePrefix("hold:"), v) }
+    }.toString()
 }

@@ -94,25 +94,31 @@ object Repos {
         """{"id":${JSONObject.quote(repo.id)},"base":${JSONObject.quote(repo.base)},"index":$index}"""
     }
 
-    /** Newest version of every app in the cached repos. */
-    fun latest(ctx: Context): Map<String, Version> {
-        val out = HashMap<String, Version>()
+    /** Every version of every app in the cached repos, newest first. */
+    private fun versions(ctx: Context): Map<String, List<Version>> {
+        val out = HashMap<String, List<Version>>()
         for ((repo, text) in cached(ctx)) {
             val packages = JSONObject(text).getJSONObject("packages")
             for (pkg in packages.keys()) {
                 val app = packages.getJSONObject(pkg)
                 val versions = app.getJSONObject("versions")
-                val best = versions.keys().asSequence().map { versions.getJSONObject(it) }
-                    .maxByOrNull { it.getJSONObject("manifest").getLong("versionCode") } ?: continue
-                val file = best.getJSONObject("file")
                 val names = app.getJSONObject("metadata").optJSONObject("name")
                 val name = names?.let { n -> n.optString("de").ifEmpty { n.optString("en-US") } }.orEmpty().ifEmpty { pkg }
-                out[pkg] = Version(pkg, best.getJSONObject("manifest").getLong("versionCode"),
-                    repo.base + file.getString("name"), file.getString("sha256"), name)
+                val list = versions.keys().asSequence().map { versions.getJSONObject(it) }.map { v ->
+                    val file = v.getJSONObject("file")
+                    Version(pkg, v.getJSONObject("manifest").getLong("versionCode"), repo.base + file.getString("name"), file.getString("sha256"), name)
+                }.sortedByDescending { it.code }.toList()
+                if (list.isNotEmpty()) out[pkg] = list
             }
         }
         return out
     }
+
+    /** Newest version of every app in the cached repos. */
+    fun latest(ctx: Context): Map<String, Version> = versions(ctx).mapValues { it.value.first() }
+
+    /** One specific version, for going back to an older one. */
+    fun version(ctx: Context, pkg: String, code: Long): Version? = versions(ctx)[pkg]?.firstOrNull { it.code == code }
 
     fun installedCode(pm: PackageManager, pkg: String): Long? =
         try { pm.getPackageInfo(pkg, 0).longVersionCode } catch (e: PackageManager.NameNotFoundException) { null }
@@ -124,9 +130,9 @@ object Repos {
         return out.toString()
     }
 
-    /** Installed apps with a newer version in the store. */
+    /** Installed apps with a newer version in the store; apps held on an older version are left alone. */
     fun updates(ctx: Context) = latest(ctx).values.filter { v ->
-        installedCode(ctx.packageManager, v.pkg)?.let { it < v.code } ?: false
+        Prefs.held(ctx, v.pkg) == null && installedCode(ctx.packageManager, v.pkg)?.let { it < v.code } ?: false
     }
 
     /** GET with the repo password, but only for the private repo: it is never sent anywhere else. */

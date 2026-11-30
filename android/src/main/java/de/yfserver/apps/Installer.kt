@@ -24,14 +24,19 @@ object Installer {
     /** Set by MainActivity: an install finished (or failed) for this package. */
     @Volatile var finished: ((String) -> Unit)? = null
 
-    /** Returns when the APK is handed to Android; the result arrives in InstallReceiver. */
-    fun install(ctx: Context, pkg: String, progress: (Float?) -> Unit = {}): Future<*> {
+    /**
+     * Returns when the APK is handed to Android; the result arrives in InstallReceiver.
+     * code: a specific (older) version, null = the newest. Android cannot downgrade in place: MainActivity
+     * uninstalls a newer installed version first.
+     */
+    fun install(ctx: Context, pkg: String, code: Long? = null, progress: (Float?) -> Unit = {}): Future<*> {
         val app = ctx.applicationContext
         progress(0f)
         return pool.submit {
             var name = pkg
             try {
-                val v = Repos.latest(app)[pkg] ?: throw IllegalStateException("$pkg is not in the store")
+                val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
+                    ?: throw IllegalStateException("$pkg ${code ?: ""} is not in the store")
                 name = v.name
                 Notify.progress(app, pkg, name, 0)
                 val apk = File(app.cacheDir, "$pkg.apk")

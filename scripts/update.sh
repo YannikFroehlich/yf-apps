@@ -10,6 +10,36 @@ cd "$(dirname "$0")/.."
 s3() { aws s3 --endpoint-url "$R2_ENDPOINT" "$@"; }
 aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
 
+# "Was ist neu" per version: changelogs/<pkg>/<versionCode>.txt in the bucket, copied into the metadata before
+# fdroid update, which puts them into the index as whatsNew. Written once per version:
+# - a release tagged with exactly this version (v1.2.3 or 1.2.3): its notes, without GitHub's PR boilerplate;
+# - otherwise (rolling "latest" release, rebuilt on every push), for a newly published version: the commit subjects
+#   since the previously published version. <versionCode>.sha remembers each version's commit for that.
+declare -A repo_of token_of tag_of new_code
+clean() {
+  sed -E -e "/^#+ What.s Changed/d" -e '/^\*\*Full Changelog\*\*/d' -e '/^\* (Release v|chore: version)/d' \
+    -e 's# by @[A-Za-z0-9_-]+ in https://github\.com/[^ ]+##' | cat -s | awk 'NF{p=1} p' | tac | awk 'NF{p=1} p' | tac
+}
+notes() {  # notes <dir> <pkg> <versionCode> <versionName>
+  local cl=$1 pkg=$2 code=$3 name=$4 repo=${repo_of[$2]:-} body= tag sha prev
+  local f="$cl/$pkg/$code"
+  [ -n "$repo" ] && [ ! -f "$f.txt" ] || return 0
+  mkdir -p "$cl/$pkg"
+  for tag in "v$name" "$name"; do
+    body=$(GH_TOKEN=${token_of[$pkg]} gh release view -R "$repo" "$tag" --json body -q .body 2>/dev/null) && break || body=
+  done
+  if [ -n "$body" ]; then
+    clean <<<"$body" > "$f.txt"
+  elif [ "$code" = "${new_code[$pkg]:-}" ]; then
+    sha=$(GH_TOKEN=${token_of[$pkg]} gh api "repos/$repo/commits/${tag_of[$pkg]}" -q .sha)
+    echo "$sha" > "$f.sha"
+    prev=$(ls "$cl/$pkg"/*.sha | grep -v "/$code.sha$" | sort -V | tail -1 || true)
+    [ -z "$prev" ] || GH_TOKEN=${token_of[$pkg]} gh api "repos/$repo/compare/$(cat "$prev")...$sha" \
+      -q '.commits[] | select(.parents | length == 1) | .commit.message | split("\n")[0]' | tail -15 | sed 's/^/* /' > "$f.txt"
+  fi
+  [ -s "$f.txt" ] || rm -f "$f.txt"
+}
+
 for target in public private; do
   [ "$target" = public ] && bucket=yf-apps || bucket=yf-apps-private
   existing=$(s3 ls "s3://$bucket/repo/" | awk '{print $4}' | grep '\.apk$' || true)
@@ -23,16 +53,19 @@ for target in public private; do
     # This repo's own release (the store app) is read with the workflow token, the others with APPS_READ_TOKEN.
     [ "$repo" = "${GITHUB_REPOSITORY:-}" ] && token=$OWN_TOKEN || token=$GH_TOKEN
     GH_TOKEN=$token gh release download -R "$repo" -p "$pattern" -D "$d" || { echo "::warning::$repo: no release with $pattern"; continue; }
+    tag=$(GH_TOKEN=$token gh release view -R "$repo" --json tagName -q .tagName)
     for apk in "$d"/*.apk; do
       badging=$("$aapt2" dump badging "$apk" | head -1)
       pkg=$(sed -E "s/^package: name='([^']+)'.*/\1/" <<<"$badging")
       code=$(sed -E "s/.* versionCode='([0-9]+)'.*/\1/" <<<"$badging")
       [ -f "$target/metadata/$pkg.yml" ] || { echo "::error::$repo: $target/metadata/$pkg.yml missing"; exit 1; }
+      repo_of[$pkg]=$repo; token_of[$pkg]=$token; tag_of[$pkg]=$tag
       if grep -qx "${pkg}_${code}.apk" <<<"$existing"; then
         echo "$target: $pkg $code already published"
       else
         echo "$target: new $pkg $code"
         new+=("$apk=${pkg}_${code}.apk")
+        new_code[$pkg]=$code
       fi
     done
   done < <(grep -v '^\s*#' apps.tsv | grep .)
@@ -54,6 +87,23 @@ for target in public private; do
     [ -f "$target/metadata/$p.yml" ] || { echo "$target: dropping $(basename "$f") (no metadata)"; rm "$f"; }
   done
   for n in "${new[@]}"; do cp "${n%%=*}" "$target/repo/${n#*=}"; done
+  # Changelogs: fetch the stored ones, add missing ones, put them where fdroid reads them, store them again.
+  cl="$target/changelogs"
+  rm -rf "$cl" && mkdir -p "$cl"
+  s3 sync "s3://$bucket/changelogs/" "$cl/" --only-show-errors
+  for f in "$target/repo"/*.apk; do
+    [ -e "$f" ] || continue
+    badging=$("$aapt2" dump badging "$f" | head -1)
+    pkg=$(sed -E "s/^package: name='([^']+)'.*//" <<<"$badging")
+    code=$(sed -E "s/.* versionCode='([0-9]+)'.*//" <<<"$badging")
+    name=$(sed -E "s/.* versionName='([^']*)'.*//" <<<"$badging")
+    notes "$cl" "$pkg" "$code" "$name" || echo "::warning::$pkg $code: no changelog"
+    if [ -f "$cl/$pkg/$code.txt" ]; then
+      mkdir -p "$target/metadata/$pkg/en-US/changelogs"
+      cp "$cl/$pkg/$code.txt" "$target/metadata/$pkg/en-US/changelogs/"
+    fi
+  done
+  s3 sync "$cl/" "s3://$bucket/changelogs/" --only-show-errors
   cp icon.png "$target/icon.png"  # repo icon (yfserver logo); fdroid copies config repo_icon (default icon.png) into repo/icons/
   (cd "$target" && fdroid update --pretty)
   rm -rf "$target/archive"

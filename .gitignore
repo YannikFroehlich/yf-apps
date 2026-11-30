@@ -12,3 +12,5 @@ android/local.properties
 android/build/
 android/.gradle/
 android/.kotlin/
+*/changelogs/
+*/metadata/*/*/changelogs/
