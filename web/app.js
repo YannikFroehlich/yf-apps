@@ -243,9 +243,15 @@
   const zoom = document.createElement('dialog');
   zoom.className = 'st-zoom';
   document.body.append(zoom);
-  zoom.addEventListener('click', () => history.back());
-  zoom.addEventListener('cancel', (e) => { e.preventDefault(); history.back(); });
-  addEventListener('popstate', () => zoom.open && closeZoom());
+  // shown: the viewer owns a history entry. Cleared as soon as closing starts, so a second tap during the
+  // close animation does not go back once more (that left the detail page). Taps during the opening
+  // animation are ignored too, so a double tap on a thumbnail opens the viewer instead of closing it again.
+  let shown = false;
+  zoom.addEventListener('click', () => {
+    if (shown && !zoom.getAnimations().some((a) => a.playState === 'running')) history.back();
+  });
+  zoom.addEventListener('cancel', (e) => { e.preventDefault(); if (shown) history.back(); });
+  addEventListener('popstate', () => shown && closeZoom());
   let thumbs = [];
 
   // The big image grows out of its thumbnail (and shrinks back into it), the backdrop fades.
@@ -259,6 +265,8 @@
   }
 
   async function openZoom(i) {
+    if (shown || zoom.open) return;
+    shown = true;
     zoom.innerHTML = thumbs.map((t) => `<div><img src="${esc(t.src)}" alt="Screenshot"></div>`).join('');
     const img = zoom.children[i].firstChild;
     await img.decode().catch(() => {});
@@ -270,6 +278,7 @@
   }
 
   async function closeZoom() {
+    shown = false;
     const i = Math.round(zoom.scrollLeft / zoom.clientWidth);
     thumbs.forEach((t, j) => { t.style.visibility = j === i ? 'hidden' : ''; });
     thumbs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); // swiped to another shot: bring its thumbnail into view first
