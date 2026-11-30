@@ -34,7 +34,7 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .st-actions .yf-btn { min-width: 180px; }
 .st-busy { cursor: default; background: linear-gradient(90deg, var(--yf-text) calc(var(--p, 0) * 100%), color-mix(in srgb, var(--yf-text) 55%, transparent) 0) !important; }
-.st-shots { display: flex; gap: 12px; margin: 36px -24px 0; padding: 0 24px 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+.st-shots { display: flex; gap: 12px; margin: 36px -24px 0; padding: 0 24px 8px; scroll-padding-inline: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
 .st-shots a { flex: none; scroll-snap-align: start; border-radius: 14px; overflow: hidden; border: 1px solid var(--yf-line); }
 .st-shots img { display: block; height: 240px; width: auto; transition: transform .6s var(--yf-ease); }
 .st-shots a:hover img { transform: scale(1.02); }
@@ -69,7 +69,7 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
   .st-head img { width: 68px; height: 68px; border-radius: 18px; }
   .st-actions .yf-btn { flex: 1; }
   .st-body { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .st-shots { margin: 28px -16px 0; padding: 0 16px 8px; }
+  .st-shots { margin: 28px -16px 0; padding: 0 16px 8px; scroll-padding-inline: 16px; }
   .st-shots img { height: 180px; }
   .st-versions .yf-post { margin: 0 -16px; padding: 14px 16px; }
 }
