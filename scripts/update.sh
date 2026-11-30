@@ -47,10 +47,16 @@ for target in public private; do
   mkdir -p "$target/repo"
   # Keep the versions already published, then add the new ones under fdroid's own file names.
   s3 sync "s3://$bucket/repo/" "$target/repo/" --exclude '*' --include '*.apk' --only-show-errors
+  # An app moved to the other repo (or removed) has no metadata here anymore: drop its old APKs, sync --delete removes them from R2.
+  for f in "$target/repo"/*.apk; do
+    [ -e "$f" ] || continue
+    p=$(basename "$f"); p=${p%_*}
+    [ -f "$target/metadata/$p.yml" ] || { echo "$target: dropping $(basename "$f") (no metadata)"; rm "$f"; }
+  done
   for n in "${new[@]}"; do cp "${n%%=*}" "$target/repo/${n#*=}"; done
   cp icon.png "$target/icon.png"  # repo icon (yfserver logo); fdroid copies config repo_icon (default icon.png) into repo/icons/
   (cd "$target" && fdroid update --pretty)
   rm -rf "$target/archive"
   s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
-  echo "$target: published $(ls "$target/repo"/*.apk | wc -l) APKs"
+  echo "$target: published $(find "$target/repo" -maxdepth 1 -name '*.apk' | wc -l) APKs"
 done
