@@ -1,6 +1,7 @@
 // YFAppstore: the store UI. The same files run in the browser (apps.yfserver.de, public repo only, APK download)
 // and inside the Android app "YFAppstore", which shows them in a WebView and provides window.YFNative:
-//   YFNative.repos()      -> JSON [{id, base, index}], both repos, index already verified against the repo key
+//   YFNative.repos()      -> JSON [{id, base, index, notes}], both repos, index already verified against the repo key,
+//     notes = changelogs.json {pkg: {versionCode: text}} ("Was ist neu", not signed, may be {})
 //   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
 //   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
 //   YFNative.installVersion(pkg, String(versionCode)): an older version (uninstalls a newer one first, Android asks;
@@ -65,9 +66,10 @@
 
   function toApps(repos) {
     const list = [];
-    for (const { id, base, index } of repos) {
+    for (const { id, base, index, notes = {} } of repos) {
       for (const [pkg, { metadata: m, versions }] of Object.entries(index.packages || {})) {
-        const vs = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode);
+        const vs = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode)
+          .map((v) => ({ ...v, notes: notes[pkg]?.[v.manifest.versionCode] || pick(v.whatsNew) || '' }));
         if (!vs.length) continue;
         list.push({
           pkg, repo: id, base,
@@ -93,7 +95,9 @@
       } else {
         const res = await fetch(`${REPO}/index-v2.json`, { cache: 'no-cache' });
         if (!res.ok) throw new Error(res.status);
-        apps = toApps([{ id: 'public', base: REPO, index: await res.json() }]);
+        // Changelogs are optional: the store works without them
+        const notes = await fetch(`${REPO}/changelogs.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+        apps = toApps([{ id: 'public', base: REPO, index: await res.json(), notes }]);
       }
     } catch (e) {
       console.error(e);
@@ -234,7 +238,7 @@
   // A version in the list: what is new, and (app) "Installieren" for another version than the installed one
   function versionRow(app, ver, i) {
     const code = ver.manifest.versionCode, have = native ? installed[app.pkg] : null;
-    const notes = pick(ver.whatsNew);
+    const notes = ver.notes;
     let act = '';
     if (!native) act = `<a class="yf-chip st-chip-act" href="${esc(app.base + ver.file.name)}" download>APK</a>`;
     else if (have === code) act = '<span class="yf-chip">installiert</span>';

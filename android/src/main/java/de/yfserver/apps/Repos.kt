@@ -76,9 +76,12 @@ object Repos {
         tmp.copyTo(indexFile(ctx, repo), overwrite = true)
         tmp.delete()
         prefs.edit().putLong("${repo.id}.timestamp", timestamp).apply()
+        // "Was ist neu" per version (scripts/update.sh). Display text only, outside the signed index; optional.
+        try { download(ctx, "${repo.base}/changelogs.json", notesFile(ctx, repo)) } catch (e: Exception) { Log.w(TAG, "${repo.id} changelogs: ${e.message}") }
     }
 
     private fun indexFile(ctx: Context, repo: Repo) = File(ctx.filesDir, "${repo.id}-index-v2.json")
+    private fun notesFile(ctx: Context, repo: Repo) = File(ctx.filesDir, "${repo.id}-changelogs.json")
 
     /** Cached repos the user may see: the private one only while logged in. */
     private fun cached(ctx: Context) = all.filter { !it.private || Account.credentials(ctx) != null }
@@ -86,12 +89,14 @@ object Repos {
 
     fun forget(ctx: Context, repo: Repo) {
         indexFile(ctx, repo).delete()
+        notesFile(ctx, repo).delete()
         ctx.getSharedPreferences("repos", Context.MODE_PRIVATE).edit().remove("${repo.id}.timestamp").apply()
     }
 
-    /** For the UI: [{id, base, index}]. */
+    /** For the UI: [{id, base, index, notes}]. */
     fun reposJson(ctx: Context) = cached(ctx).joinToString(",", "[", "]") { (repo, index) ->
-        """{"id":${JSONObject.quote(repo.id)},"base":${JSONObject.quote(repo.base)},"index":$index}"""
+        val notes = notesFile(ctx, repo).takeIf { it.exists() }?.readText()?.takeIf { runCatching { JSONObject(it) }.isSuccess } ?: "{}"
+        """{"id":${JSONObject.quote(repo.id)},"base":${JSONObject.quote(repo.base)},"index":$index,"notes":$notes}"""
     }
 
     /** Every version of every app in the cached repos, newest first. */
