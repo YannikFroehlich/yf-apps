@@ -5,7 +5,7 @@ Plan and background: `PLAN-app-store.md` in yfserver-infra.
 
 | Repo | URL for the F-Droid client | Apps |
 |---|---|---|
-| public | `https://repo.yfserver.de/repo` | YFRemote, Frontline Forge, YFPaint, YFSongQuiz |
+| public | `https://repo.yfserver.de/repo` | YFRemote, YFFrontlineForge, YFPaint, YFSongQuiz |
 | private (user + password) | `https://repo.yfserver.de/private/repo` | none at the moment |
 
 Repo key fingerprint (SHA-256, both repos): `0185EEC3AEB9C166BFF3AC52B9FE6FB4284D4F3205F811072D06FF3A0F960E1B`.
