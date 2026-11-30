@@ -10,7 +10,8 @@ cd "$(dirname "$0")/.."
 s3() { aws s3 --endpoint-url "$R2_ENDPOINT" "$@"; }
 aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
 
-# "Was ist neu" per version: changelogs/<pkg>/<versionCode>.txt in the bucket, published as repo/changelogs.json.
+# "Was ist neu" per version: changelogs/<pkg>/<versionCode>.txt in the bucket (raw), rewritten for users into
+# <versionCode>.de / .en by scripts/notes.py, published as repo/changelogs.json and repo/changelogs-en.json.
 # Written once per version:
 # - a release tagged with exactly this version (v1.2.3 or 1.2.3): its notes, without GitHub's PR boilerplate;
 # - otherwise (rolling "latest" release, rebuilt on every push), for the version of the current release: the commit
@@ -100,12 +101,19 @@ for target in public private; do
   done
   # fdroid only puts a changelog into the index for source-built apps (Builds:), so the store reads them from
   # repo/changelogs.json: {"<pkg>": {"<versionCode>": "text"}}. Display text only, not part of the signed index.
-  python3 - "$cl" > "$target/repo/changelogs.json" <<'PY'
+  # Short user-facing texts (German .de, English .en) written once per version by scripts/notes.py (Claude API);
+  # changelogs.json (read by the store app and the German website) gets the German text, changelogs-en.json the
+  # English one, both falling back to the raw text.
+  python3 scripts/notes.py "$cl" "$target/metadata" || echo "::warning::notes.py failed, raw changelogs stay"
+  python3 - "$cl" "$target/repo" <<'PY'
 import json, pathlib, sys
-out = {}
-for f in sorted(pathlib.Path(sys.argv[1]).glob("*/*.txt")):
-    out.setdefault(f.parent.name, {})[f.stem] = f.read_text().strip()
-json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
+cl, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+for lang, name in (("de", "changelogs.json"), ("en", "changelogs-en.json")):
+    out = {}
+    for f in sorted(cl.glob("*/*.txt")):
+        nice = f.with_suffix("." + lang)
+        out.setdefault(f.parent.name, {})[f.stem] = (nice if nice.exists() else f).read_text(encoding="utf-8").strip()
+    (repo / name).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
 PY
   s3 sync "$cl/" "s3://$bucket/changelogs/" --only-show-errors
   cp icon.png "$target/icon.png"  # repo icon (yfserver logo); fdroid copies config repo_icon (default icon.png) into repo/icons/
