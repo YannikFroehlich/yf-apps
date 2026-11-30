@@ -372,39 +372,63 @@
   addEventListener('hashchange', render);
 
   // Pull to refresh (app only): pull down at the top of the page, release past the line, the app checks the repos.
-  // Spins until the app calls refresh() back, at most 15 s.
+  // The circle follows the finger with rubber-band resistance, its arc fills up to the trigger point; after release
+  // it spins until the app calls refresh() back (at least 0.7 s so it does not flash, at most 15 s), then shrinks away.
   const ptr = document.createElement('div');
   ptr.className = 'st-ptr';
-  ptr.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>';
-  let pull = null, spinning = null;
-  const PULL = 70;
-  const ptrDone = () => { clearTimeout(spinning); spinning = null; ptr.className = 'st-ptr'; ptr.style.transform = ''; };
+  ptr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" pathLength="100"/></svg>';
+  const MAX = 130, PULL = 76, REST = 76; // px: furthest pull, trigger point, resting place while spinning
+  let pull = null, spinning = null, frame = 0, since = 0;
+  const draw = (d) => {
+    const p = Math.min(d / PULL, 1);
+    ptr.style.setProperty('--d', `${d}px`);
+    ptr.style.setProperty('--p', p);
+    ptr.classList.toggle('is-ready', d >= PULL);
+  };
+  const settle = (cls) => { ptr.className = `st-ptr ${cls}`; draw(cls === 'is-spinning' ? REST : 0); };
+  const ptrDone = () => {
+    clearTimeout(spinning);
+    spinning = null;
+    ptr.className = 'st-ptr is-done';
+    setTimeout(() => { if (!spinning && !pull) { ptr.className = 'st-ptr'; draw(0); } }, 300);
+  };
   if (native) {
     document.body.append(ptr);
     addEventListener('touchstart', (e) => {
-      pull = scrollY <= 0 && !spinning && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 } : null;
+      pull = scrollY <= 0 && !spinning && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false } : null;
     }, { passive: true });
     addEventListener('touchmove', (e) => {
       if (!pull) return;
       const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
-      if (pull.d === 0 && Math.abs(dx) > Math.abs(dy)) { pull = null; return; } // sideways swipe (screenshots)
-      pull.d = Math.max(0, Math.min(dy * 0.5, PULL * 1.4));
-      ptr.className = 'st-ptr is-pulling' + (pull.d >= PULL ? ' is-ready' : '');
-      ptr.style.transform = `translate(-50%, ${pull.d}px) rotate(${pull.d * 4}deg)`;
+      if (!pull.on) {
+        if (Math.abs(dx) > Math.abs(dy) || dy < 0) { pull = null; return; } // sideways swipe (screenshots) or scrolling down the page
+        if (dy < 8) return; // small jitter is not a pull
+        pull.on = true;
+        pull.y += 8;
+        ptr.className = 'st-ptr is-pulling';
+      }
+      // Rubber band: follows 1:1 at first, harder the further it goes, never beyond MAX.
+      pull.d = MAX * (1 - Math.exp(-Math.max(dy - 8, 0) / 170));
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pull?.on) draw(pull.d); });
     }, { passive: true });
     addEventListener('touchend', () => {
-      if (pull?.d >= PULL) {
-        ptr.className = 'st-ptr is-spinning';
-        ptr.style.transform = '';
+      if (!pull?.on) { pull = null; return; }
+      cancelAnimationFrame(frame); frame = 0;
+      if (pull.d >= PULL) {
+        settle('is-spinning');
+        since = performance.now();
         spinning = setTimeout(ptrDone, 15000);
         native.check();
-      } else if (!spinning) ptrDone();
+      } else settle('is-back');
       pull = null;
     });
   }
 
   window.yfStore = {
-    refresh() { if (spinning) setTimeout(ptrDone, 400); return load(); },
+    refresh() {
+      if (spinning) setTimeout(() => spinning && ptrDone(), Math.max(0, 700 - (performance.now() - since)));
+      return load();
+    },
     progress(pkg, fraction) {
       if (fraction == null) delete busy[pkg]; else busy[pkg] = fraction;
       render();

@@ -78,13 +78,24 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or
 
 .st-perms { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 /* Pull to refresh (app.js, Android app only) */
-.st-ptr { position: fixed; top: -48px; left: 50%; z-index: 10; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--yf-surface); border: 1px solid var(--yf-line); box-shadow: var(--yf-shadow); color: var(--yf-faint); transform: translate(-50%, 0); transition: transform .3s var(--yf-ease), color .2s; pointer-events: none; }
-.st-ptr svg { width: 20px; height: 20px; }
-.st-ptr.is-pulling { transition: color .2s; }
-.st-ptr.is-ready, .st-ptr.is-spinning { color: var(--yf-text); }
-.st-ptr.is-spinning { transform: translate(-50%, 72px); }
-.st-ptr.is-spinning svg { animation: st-spin .8s linear infinite; }
-@keyframes st-spin { to { transform: rotate(360deg); } }
+/* --d: distance pulled (px), --p: progress to the trigger point (0..1). Position and arc follow the finger without
+   transition while pulling; after release they glide (to the resting place or back up) with the yfserver ease. */
+.st-ptr { --d: 0px; --p: 0; position: fixed; top: -44px; left: 50%; z-index: 10; display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; border-radius: 50%; background: var(--yf-surface); border: 1px solid var(--yf-line); box-shadow: 0 6px 20px rgb(0 0 0 / .18); color: var(--yf-faint);
+  pointer-events: none; visibility: hidden; will-change: transform, opacity;
+  opacity: min(1, calc(var(--p) * 2.5)); transform: translateY(var(--d)) scale(calc(.6 + var(--p) * .4)); }
+.st-ptr:is(.is-pulling, .is-back, .is-spinning, .is-done) { visibility: visible; }
+.st-ptr:is(.is-back, .is-spinning) { transition: transform .45s var(--yf-ease), opacity .3s, color .2s; }
+.st-ptr.is-done { opacity: 0; transform: translateY(var(--d)) scale(.4); transition: transform .3s var(--yf-ease), opacity .25s; }
+.st-ptr svg { width: 22px; height: 22px; overflow: visible; transform: rotate(calc(var(--p) * 270deg - 90deg)); }
+.st-ptr circle { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: calc(var(--p) * 80) 100; transition: stroke .2s; }
+.st-ptr.is-ready, .st-ptr.is-spinning, .st-ptr.is-done { color: var(--yf-text); }
+.st-ptr.is-ready { animation: st-pop .25s var(--yf-ease); }
+@keyframes st-pop { 50% { transform: translateY(var(--d)) scale(1.12); } }
+.st-ptr.is-spinning svg, .st-ptr.is-done svg { animation: st-spin .9s linear infinite; }
+.st-ptr.is-spinning circle, .st-ptr.is-done circle { animation: st-dash 1.4s ease-in-out infinite; }
+@keyframes st-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes st-dash { 0% { stroke-dasharray: 10 100; stroke-dashoffset: 0; } 50% { stroke-dasharray: 65 100; stroke-dashoffset: -15; } 100% { stroke-dasharray: 10 100; stroke-dashoffset: -90; } }
+@media (prefers-reduced-motion: reduce) { .st-ptr, .st-ptr * { animation: none !important; } }
 
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }
