@@ -2,6 +2,6 @@
 # Fields are separated by whitespace. A new app also needs metadata/<applicationId>.yml in its repo folder.
 public   YannikFroehlich/YFRemote.Server   YFRemote-Android-*.apk
 public   YannikFroehlich/frontline-forge   frontline-forge-*.apk
-private  YannikFroehlich/YFPaint           YFPaint.apk
-private  YannikFroehlich/SongQuiz          SongQuiz.apk
+public   YannikFroehlich/YFPaint           YFPaint.apk
+public   YannikFroehlich/SongQuiz          SongQuiz.apk
 public   YannikFroehlich/yf-apps           yfserver-apps.apk
