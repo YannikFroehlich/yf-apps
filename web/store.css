@@ -42,7 +42,8 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-zoom { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(0 0 0 / .92); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .st-zoom[open] { display: flex; }
 .st-zoom::backdrop { background: transparent; }
-.st-zoom img { flex: none; box-sizing: border-box; width: 100vw; height: 100%; padding: 24px 16px; object-fit: contain; scroll-snap-align: start; }
+.st-zoom div { flex: none; display: grid; place-items: center; width: 100vw; height: 100%; scroll-snap-align: start; }
+.st-zoom img { max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); border-radius: 18px; transform-origin: 0 0; }
 .st-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 48px; margin-top: 40px; }
 .st-desc { font-size: 16px; overflow-wrap: anywhere; }  /* long URLs in descriptions */
 .st-facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; align-content: start; font-size: 14px; padding: 18px 20px; border-radius: 20px; border: 1px solid var(--yf-line); }

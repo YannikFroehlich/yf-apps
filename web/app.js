@@ -245,17 +245,46 @@
   document.body.append(zoom);
   zoom.addEventListener('click', () => history.back());
   zoom.addEventListener('cancel', (e) => { e.preventDefault(); history.back(); });
-  addEventListener('popstate', () => zoom.open && zoom.close());
+  addEventListener('popstate', () => zoom.open && closeZoom());
+  let thumbs = [];
+
+  // The big image grows out of its thumbnail (and shrinks back into it), the backdrop fades.
+  function fly(img, thumb, back) {
+    const a = thumb.getBoundingClientRect(), b = img.getBoundingClientRect();
+    const s = a.width / b.width;
+    const frames = [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${s})`, borderRadius: `${14 / s}px` }, { transform: 'none', borderRadius: '18px' }];
+    const opts = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420, easing: 'cubic-bezier(.22, 1, .36, 1)', direction: back ? 'reverse' : 'normal', fill: 'both' };
+    zoom.animate([{ backgroundColor: 'rgb(0 0 0 / 0)' }, {}], opts);
+    return img.animate(frames, opts).finished;
+  }
+
+  async function openZoom(i) {
+    zoom.innerHTML = thumbs.map((t) => `<div><img src="${esc(t.src)}" alt="Screenshot"></div>`).join('');
+    const img = zoom.children[i].firstChild;
+    await img.decode().catch(() => {});
+    history.pushState(null, '');
+    zoom.showModal();
+    zoom.scrollLeft = i * zoom.clientWidth;
+    thumbs[i].style.visibility = 'hidden';
+    await fly(img, thumbs[i]);
+  }
+
+  async function closeZoom() {
+    const i = Math.round(zoom.scrollLeft / zoom.clientWidth);
+    thumbs.forEach((t, j) => { t.style.visibility = j === i ? 'hidden' : ''; });
+    thumbs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); // swiped to another shot: bring its thumbnail into view first
+    await fly(zoom.children[i].firstChild, thumbs[i], true);
+    zoom.close();
+    zoom.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    thumbs[i].style.visibility = '';
+  }
 
   view.addEventListener('click', (e) => {
     const shot = e.target.closest('.st-shots a');
     if (shot) {
       e.preventDefault();
-      const links = [...shot.parentElement.children];
-      zoom.innerHTML = links.map((a) => `<img src="${esc(a.href)}" alt="Screenshot">`).join('');
-      history.pushState(null, '');
-      zoom.showModal();
-      zoom.children[links.indexOf(shot)].scrollIntoView({ inline: 'start' });
+      thumbs = [...shot.parentElement.querySelectorAll('img')];
+      openZoom(thumbs.indexOf(shot.querySelector('img')));
       return;
     }
     const b = e.target.closest('[data-act]');
