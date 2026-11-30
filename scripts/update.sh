@@ -105,7 +105,9 @@ for target in public private; do
   # changelogs.json (read by the store app and the German website) gets the German text, changelogs-en.json the
   # English one, both falling back to the raw text.
   python3 scripts/notes.py "$cl" "$target/metadata" || echo "::warning::notes.py failed, raw changelogs stay"
-  python3 - "$cl" "$target/repo" <<'PY'
+  # Written next to the repo and copied in after fdroid update: fdroid treats every file in repo/ as a
+  # package and fails on two identical ones (no notes yet = German and English the same).
+  python3 - "$cl" "$target" <<'PY'
 import json, pathlib, sys
 cl, repo = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 for lang, name in (("de", "changelogs.json"), ("en", "changelogs-en.json")):
@@ -121,6 +123,7 @@ PY
   mkdir -p "$target/tmp"
   s3 cp "s3://$bucket/cache/apkcache.json" "$target/tmp/apkcache.json" --only-show-errors 2>/dev/null || echo "$target: no APK cache yet"
   (cd "$target" && fdroid update --pretty)
+  cp "$target/changelogs.json" "$target/changelogs-en.json" "$target/repo/"
   s3 cp "$target/tmp/apkcache.json" "s3://$bucket/cache/apkcache.json" --only-show-errors
   rm -rf "$target/archive"
   s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
