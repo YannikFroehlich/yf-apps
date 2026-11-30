@@ -238,7 +238,26 @@
     lastRoute = route;
   }
 
+  // Screenshots open full screen in the page instead of the browser: swipe between them, tap or Back closes.
+  // The history entry makes Android's Back (WebView goBack) close the viewer instead of leaving the page.
+  const zoom = document.createElement('dialog');
+  zoom.className = 'st-zoom';
+  document.body.append(zoom);
+  zoom.addEventListener('click', () => history.back());
+  zoom.addEventListener('cancel', (e) => { e.preventDefault(); history.back(); });
+  addEventListener('popstate', () => zoom.open && zoom.close());
+
   view.addEventListener('click', (e) => {
+    const shot = e.target.closest('.st-shots a');
+    if (shot) {
+      e.preventDefault();
+      const links = [...shot.parentElement.children];
+      zoom.innerHTML = links.map((a) => `<img src="${esc(a.href)}" alt="Screenshot">`).join('');
+      history.pushState(null, '');
+      zoom.showModal();
+      zoom.children[links.indexOf(shot)].scrollIntoView({ inline: 'start' });
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     e.preventDefault();
