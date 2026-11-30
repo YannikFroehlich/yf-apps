@@ -371,31 +371,48 @@
   }
   addEventListener('hashchange', render);
 
-  // Pull to refresh (app only): pull down at the top of the page, release past the line, the app checks the repos.
-  // The circle follows the finger with rubber-band resistance, its arc fills up to the trigger point; after release
-  // it spins until the app calls refresh() back (at least 0.7 s so it does not flash, at most 15 s), then shrinks away.
+  // Pull to refresh (app only). The page sinks back and blurs while a frosted glass pill drops in from the top;
+  // the store's app icons fly out of a stack into a row inside it, lit by a glow in the app colors. Released past
+  // the trigger point, the icons hop in a wave while the app checks the repos; then the pill tells the result
+  // ("Alles aktuell" / "2 Updates") and floats away while the page comes back into focus.
+  // State lives in classes on <body> (ptr-pull, ptr-back, ptr-waiting, ptr-result) plus --ptr-d (px) and --ptr-p (0..1).
   const ptr = document.createElement('div');
   ptr.className = 'st-ptr';
-  ptr.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" pathLength="100"/></svg>';
-  const MAX = 130, PULL = 76, REST = 76; // px: furthest pull, trigger point, resting place while spinning
-  let pull = null, spinning = null, frame = 0, since = 0;
-  const draw = (d) => {
-    const p = Math.min(d / PULL, 1);
-    ptr.style.setProperty('--d', `${d}px`);
-    ptr.style.setProperty('--p', p);
-    ptr.classList.toggle('is-ready', d >= PULL);
+  ptr.setAttribute('role', 'status');
+  const MAX = 140, PULL = 84, REST = 92; // px: furthest pull, trigger point, resting place while waiting
+  const body = document.body;
+  let pull = null, waiting = 0, frame = 0, since = 0;
+  const label = (t) => { ptr.querySelector('.st-ptr-t').textContent = t; };
+  const setPull = (d) => {
+    body.style.setProperty('--ptr-d', `${d}px`);
+    body.style.setProperty('--ptr-p', Math.min(d / PULL, 1));
+    const ready = d >= PULL;
+    if (ready !== body.classList.contains('ptr-ready')) {
+      body.classList.toggle('ptr-ready', ready);
+      if (body.classList.contains('ptr-pull')) label(ready ? 'Loslassen zum Aktualisieren' : 'Ziehen zum Aktualisieren');
+    }
   };
-  const settle = (cls) => { ptr.className = `st-ptr ${cls}`; draw(cls === 'is-spinning' ? REST : 0); };
-  const ptrDone = () => {
-    clearTimeout(spinning);
-    spinning = null;
-    ptr.className = 'st-ptr is-done';
-    setTimeout(() => { if (!spinning && !pull) { ptr.className = 'st-ptr'; draw(0); } }, 300);
-  };
+  const phase = (cls) => { body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result'); body.classList.add(cls); };
+  // Up to five app icons (stack position -> row position), the glow takes their colors.
+  function fill() {
+    const list = (apps || []).filter((a) => a.pkg !== STORE_APP).slice(0, 5);
+    const n = list.length || 1;
+    ptr.innerHTML = `<div class="st-ptr-pill" style="--glow: conic-gradient(${[...list, list[0] || { color: 'var(--yf-text)' }].map((a) => a.color).join(', ')})">
+        <div class="st-ptr-icons">${list.map((a, i) => `<span style="--x:${(i - (n - 1) / 2) * 34}px; --r:${(i - (n - 1) / 2) * -14}deg; --i:${i}"><img src="${esc(a.icon)}" alt=""></span>`).join('')}</div>
+        <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
+  }
+  function finish() {
+    clearTimeout(waiting);
+    waiting = 0;
+    const n = (apps || []).filter((a) => state(a).key === 'update').length;
+    label(n ? (n === 1 ? '1 Update verfügbar' : `${n} Updates verfügbar`) : 'Alles aktuell');
+    phase('ptr-result');
+    setTimeout(() => { if (!waiting && !pull) { phase('ptr-back'); setPull(0); } }, 1100);
+  }
   if (native) {
-    document.body.append(ptr);
+    body.append(ptr);
     addEventListener('touchstart', (e) => {
-      pull = scrollY <= 0 && !spinning && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false } : null;
+      pull = scrollY <= 0 && !waiting && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false } : null;
     }, { passive: true });
     addEventListener('touchmove', (e) => {
       if (!pull) return;
@@ -405,29 +422,35 @@
         if (dy < 8) return; // small jitter is not a pull
         pull.on = true;
         pull.y += 8;
-        ptr.className = 'st-ptr is-pulling';
+        fill();
+        body.classList.remove('ptr-ready');
+        phase('ptr-pull');
       }
       // Rubber band: follows 1:1 at first, harder the further it goes, never beyond MAX.
-      pull.d = MAX * (1 - Math.exp(-Math.max(dy - 8, 0) / 170));
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pull?.on) draw(pull.d); });
+      pull.d = MAX * (1 - Math.exp(-Math.max(dy - 8, 0) / 180));
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pull?.on) setPull(pull.d); });
     }, { passive: true });
     addEventListener('touchend', () => {
       if (!pull?.on) { pull = null; return; }
       cancelAnimationFrame(frame); frame = 0;
       if (pull.d >= PULL) {
-        settle('is-spinning');
+        phase('ptr-waiting');
+        setPull(REST);
+        label('Suche nach Updates …');
         since = performance.now();
-        spinning = setTimeout(ptrDone, 15000);
+        waiting = setTimeout(finish, 15000);
         native.check();
-      } else settle('is-back');
+      } else { phase('ptr-back'); setPull(0); }
       pull = null;
     });
   }
 
   window.yfStore = {
     refresh() {
-      if (spinning) setTimeout(() => spinning && ptrDone(), Math.max(0, 700 - (performance.now() - since)));
-      return load();
+      const done = load();
+      // Keep the wave on screen for at least 0.9 s, so a fast check does not just flash.
+      if (waiting) done.then(() => setTimeout(() => waiting && finish(), Math.max(0, 900 - (performance.now() - since))));
+      return done;
     },
     progress(pkg, fraction) {
       if (fraction == null) delete busy[pkg]; else busy[pkg] = fraction;
