@@ -109,7 +109,11 @@ json.dump(out, sys.stdout, ensure_ascii=False, indent=1)
 PY
   s3 sync "$cl/" "s3://$bucket/changelogs/" --only-show-errors
   cp icon.png "$target/icon.png"  # repo icon (yfserver logo); fdroid copies config repo_icon (default icon.png) into repo/icons/
+  # fdroid's APK cache holds when each version was first added; without it every rebuild dates all versions "now".
+  mkdir -p "$target/tmp"
+  s3 cp "s3://$bucket/cache/apkcache.json" "$target/tmp/apkcache.json" --only-show-errors 2>/dev/null || echo "$target: no APK cache yet"
   (cd "$target" && fdroid update --pretty)
+  s3 cp "$target/tmp/apkcache.json" "s3://$bucket/cache/apkcache.json" --only-show-errors
   rm -rf "$target/archive"
   s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
   echo "$target: published $(find "$target/repo" -maxdepth 1 -name '*.apk' | wc -l) APKs"
