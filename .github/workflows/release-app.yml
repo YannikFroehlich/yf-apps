@@ -1,6 +1,6 @@
 name: Release app
 
-# Builds the Android app "yfserver Apps" (android/ + the UI in web/) and publishes it as release "latest"
+# Builds the Android app "YFAppstore" (android/ + the UI in web/) and publishes it as release "latest"
 # (yfserver-apps.apk); then the store update picks it up, so the app updates itself like every other app.
 on:
   push:
@@ -51,7 +51,7 @@ jobs:
         run: |
           gh release delete latest --cleanup-tag --yes || true
           gh release create latest yfserver-apps.apk --target "$GITHUB_SHA" --latest \
-            --title "yfserver Apps" --notes "Built from $GITHUB_SHA. Install it from https://apps.yfserver.de."
+            --title "YFAppstore" --notes "Built from $GITHUB_SHA. Install it from https://apps.yfserver.de."
       - name: Publish to the store now
         env:
           GH_TOKEN: ${{ github.token }}

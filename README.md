@@ -24,12 +24,12 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 
 ## Web store and app UI (`web/`)
 
-- One static UI for both: the web store at **https://apps.yfserver.de** (Cloudflare Pages project `yf-apps-web`, Git integration, build `sh web/build.sh`, output `dist`; every push deploys) and, unchanged, the Android app "yfserver Apps" (Phase 4), which shows `web/` from its assets in a WebView.
+- One static UI for both: the web store at **https://apps.yfserver.de** (Cloudflare Pages project `yf-apps-web`, Git integration, build `sh web/build.sh`, output `dist`; every push deploys) and, unchanged, the Android app "YFAppstore" (Phase 4), which shows `web/` from its assets in a WebView.
 - `app.js` reads `index-v2.json` live from repo.yfserver.de (the worker sends CORS for the public repo), so a new release shows up without a deploy. In the browser: public apps, APK download. In the app: both repos and install/update through `window.YFNative` (contract at the top of `app.js`).
 - Design: copy of the yfserver design system in `web/yfserver/` (source `yfserver-infra/design/`, copy again after a change); store additions in `store.css` (prefix `st-`). `build.sh` puts content hashes on the CSS/JS links. Local preview: yfserver-infra `.claude/launch.json` → `apps-web` (port 4324).
 - App colors live in `COLORS` in `app.js`; icons and screenshots come from `<repo>/metadata/<applicationId>/en-US/` (`icon.png`, `phoneScreenshots/*.jpg`; fdroid takes PNG/JPEG only and no longer extracts icons from APKs).
 
-## Android app "yfserver Apps" (`android/`)
+## Android app "YFAppstore" (`android/`)
 
 - Kotlin, `de.yfserver.apps`, minSdk 29. `MainActivity` shows `../web` from the assets (WebViewAssetLoader, `https://appassets.androidplatform.net/assets/`) and provides `window.YFNative` (contract at the top of `web/app.js`).
 - `Repos.kt`: fetches `entry.jar`, accepts it only when signed with the pinned repo key (`FINGERPRINT`), checks `index-v2.json` against the hash in `entry.json` and refuses an older timestamp (rollback). The verified index is cached (offline). The repo password is only ever sent to `/private/repo/`; private icons go through `shouldInterceptRequest`.
@@ -43,7 +43,7 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 | `FDROID_KEYSTORE_BASE64`, `FDROID_KEYSTORE_PASSWORD` | repo signing key (PKCS12, alias `yfapps`). Clients pin its fingerprint: losing it means every phone has to add the repo again. Keep an offline copy. |
 | `APPS_READ_TOKEN` | fine-grained GitHub token, read-only "Contents" on the app repos (private releases). Expires, renew it. |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 API token, "Object Read & Write" on the two buckets. |
-| `APP_KEYSTORE_BASE64`, `APP_KEYSTORE_PASSWORD` | release key of the app "yfserver Apps" (PKCS12, alias `yfserverapps`). Losing it means the app cannot update itself anymore. Keep an offline copy. |
+| `APP_KEYSTORE_BASE64`, `APP_KEYSTORE_PASSWORD` | release key of the app "YFAppstore" (PKCS12, alias `yfserverapps`). Losing it means the app cannot update itself anymore. Keep an offline copy. |
 
 ## Adding an app
 

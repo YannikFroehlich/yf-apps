@@ -1,5 +1,5 @@
-// yfserver Apps: the store UI. The same files run in the browser (apps.yfserver.de, public repo only, APK download)
-// and inside the Android app "yfserver Apps", which shows them in a WebView and provides window.YFNative:
+// YFAppstore: the store UI. The same files run in the browser (apps.yfserver.de, public repo only, APK download)
+// and inside the Android app "YFAppstore", which shows them in a WebView and provides window.YFNative:
 //   YFNative.repos()      -> JSON [{id, base, index}], both repos, index already verified against the repo key
 //   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
 //   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
@@ -116,7 +116,7 @@
         <h1 class="yf-rise" style="--i:2">Apps.</h1>
         <p class="yf-sub yf-rise" style="--i:3">${native ? 'Alles an einem Ort, Updates kommen von selbst.' : 'Meine Android-Apps, signiert und immer in der neuesten Version.'}</p>
         ${updates.length > 1 ? `<button class="yf-btn is-primary is-inline yf-rise st-all" style="--i:4" type="button" data-act="update-all">Alle aktualisieren</button>` : ''}
-        ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>yfserver Apps fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
+        ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>YFAppstore fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
       </section>
       <main class="yf-grid">${shown.map(card).join('')}</main>
       ${native ? appSettings() : ''}`;
@@ -142,9 +142,9 @@
         <h2 class="st-h2">Private Apps</h2>
         ${login}
         <h2 class="st-h2">Einstellungen</h2>
-        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über yfserver Apps kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
+        ${toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')}
         ${toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')}
-        <p class="yf-small yf-faint">yfserver Apps ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>
+        <p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>
       </section>`;
   }
 
@@ -219,7 +219,7 @@
       input.value = value;
       if (focused) input.focus();
     }
-    document.title = app ? `${app.name} · yfserver Apps` : 'Apps · yfserver';
+    document.title = app ? `${app.name} · YFAppstore` : 'Apps · yfserver';
     glow(app ? app.color : null);
     // Card spotlight and light color, as yfserver.js does for static cards
     view.querySelectorAll('.yf-app').forEach((c) => {

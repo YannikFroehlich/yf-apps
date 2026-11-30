@@ -1,6 +1,6 @@
 # fdroidserver config for the public repo. The signing key (keystore.p12) is written by the workflow from secrets.
 repo_url: https://repo.yfserver.de/repo
-repo_name: yfserver Apps
+repo_name: YFAppstore
 repo_description: >-
   Apps von Yannik Fröhlich (yfserver.de).
 archive_older: 3  # keep the 3 newest versions per app; older ones go to archive/, which is never uploaded

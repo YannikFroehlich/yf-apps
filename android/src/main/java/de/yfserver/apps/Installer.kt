@@ -97,7 +97,7 @@ class InstallReceiver : BroadcastReceiver() {
                 val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
                     PendingIntent.getActivity(ctx, pkg.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
                 }
-                Notify.result(ctx, pkg, "$name aktualisiert", "Version aus yfserver Apps installiert", open)
+                Notify.result(ctx, pkg, "$name aktualisiert", "Version aus YFAppstore installiert", open)
                 Installer.finished?.invoke(pkg)
             }
             else -> {
