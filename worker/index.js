@@ -8,7 +8,7 @@ export default {
     let bucket = env.PUBLIC;
     if (key === 'private' || key.startsWith('private/')) {
       if (!authorized(request, env)) {
-        return new Response('Login required', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="yfserver Apps", charset="UTF-8"' } });
+        return new Response('Login required', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="YFAppstore", charset="UTF-8"' } });
       }
       bucket = env.PRIVATE;
       key = key.slice('private/'.length);

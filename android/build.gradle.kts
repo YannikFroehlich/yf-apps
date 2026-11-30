@@ -1,4 +1,4 @@
-// yfserver Apps: Android shell around the store UI in ../web (the same files as apps.yfserver.de).
+// YFAppstore: Android shell around the store UI in ../web (the same files as apps.yfserver.de).
 // AGP 9 compiles Kotlin itself (built-in Kotlin), no kotlin-android plugin needed.
 plugins {
     id("com.android.application") version "9.2.1"
