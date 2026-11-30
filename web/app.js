@@ -7,6 +7,7 @@
 //   YFNative.installVersion(pkg, String(versionCode)): an older version (uninstalls a newer one first, Android asks;
 //     the app is then held: no automatic updates until it is updated by hand). YFNative.uninstall(pkg)
 //   YFNative.held()       -> JSON {packageName: versionCode} of the held apps (missing in store versions before 1.0.38)
+//   YFNative.betas()      -> JSON [packageName] with beta versions switched on; setBeta(pkg, bool) (since 1.0.40)
 //   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
 //   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
@@ -52,6 +53,7 @@
   let failed = false;
   let installed = {};
   let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
+  let betas = [];       // packageNames whose beta versions (release channel "Beta", built from develop) are offered
   const busy = {};      // packageName -> download/install progress 0..1
 
   // ---------- data ----------
@@ -68,16 +70,19 @@
     const list = [];
     for (const { id, base, index, notes = {} } of repos) {
       for (const [pkg, { metadata: m, versions }] of Object.entries(index.packages || {})) {
-        const vs = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode)
-          .map((v) => ({ ...v, notes: notes[pkg]?.[v.manifest.versionCode] || pick(v.whatsNew) || '' }));
-        if (!vs.length) continue;
+        const all = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode)
+          .map((v) => ({ ...v, beta: (v.releaseChannels || []).includes('Beta'), notes: notes[pkg]?.[v.manifest.versionCode] || pick(v.whatsNew) || '' }));
+        // Betas only with the switch on for this app; an installed beta stays visible in the list.
+        const vs = all.filter((v) => !v.beta || betas.includes(pkg) || installed[pkg] === v.manifest.versionCode);
+        const latest = vs.find((v) => !v.beta || betas.includes(pkg));
+        if (!latest) continue;
         list.push({
           pkg, repo: id, base,
           name: pick(m.name) || pkg, summary: pick(m.summary) || '', description: pick(m.description) || '',
           icon: pick(m.icon)?.name ? base + pick(m.icon).name : 'icon.svg',
           shots: (pick(m.screenshots?.phone) || []).map((f) => base + f.name),
           source: m.sourceCode, web: m.webSite, updated: m.lastUpdated || vs[0].added,
-          color: COLORS[pkg] || 'var(--yf-text)', versions: vs, latest: vs[0],
+          color: COLORS[pkg] || 'var(--yf-text)', versions: vs, latest, hasBeta: all.some((v) => v.beta),
         });
       }
     }
@@ -90,6 +95,7 @@
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
         held = JSON.parse(native.held?.() || '{}');
+        betas = JSON.parse(native.betas?.() || '[]');
         const repos = JSON.parse(native.repos() || '[]');
         apps = repos.length ? toApps(repos) : null; // first start: nothing cached yet, the app fetches and calls refresh()
       } else {
@@ -246,7 +252,7 @@
       act = `<button class="yf-chip st-chip-act" type="button" data-act="install-version" data-pkg="${esc(app.pkg)}" data-code="${code}" data-name="${esc(ver.manifest.versionName)}">Diese installieren</button>`;
     }
     return `<li class="yf-post st-ver">
-        <span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
+        <span class="yf-post-t">${esc(ver.manifest.versionName)}${ver.beta ? ' <span class="yf-chip st-beta">Beta</span>' : ''}</span>
         <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}</span>
         <time>${date(ver.added)}</time>
         ${notes ? `<details class="st-notes"${i === 0 ? ' open' : ''}><summary>Was ist neu</summary><div class="yf-prose">${notesHtml(notes)}</div></details>` : ''}
@@ -292,6 +298,9 @@
       <h2 class="st-h2 yf-rise" style="--i:6">Berechtigungen</h2>
       <p class="st-perms yf-rise" style="--i:6">${perms.length ? perms.map((p) => `<span class="yf-chip">${esc(p)}</span>`).join('') : '<span class="yf-muted">Keine besonderen Berechtigungen</span>'}</p>
       <h2 class="st-h2 yf-rise" style="--i:6">Versionen</h2>
+      ${native && app.hasBeta && typeof native.setBeta === 'function' ? `<label class="st-toggle st-beta-toggle yf-rise" style="--i:6">
+          <input type="checkbox" data-beta="${esc(app.pkg)}"${betas.includes(app.pkg) ? ' checked' : ''}>
+          <span><b>Beta-Versionen erhalten</b><span class="yf-muted">Neueste Vorabversion aus der Entwicklung, mit automatischen Updates. Kann Fehler enthalten. Ausschalten behält die installierte Beta, bis eine neuere stabile Version kommt.</span></span></label>` : ''}
       <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver, i) => versionRow(app, ver, i)).join('')}</ul>`;
   }
 
@@ -439,6 +448,7 @@
   const onChange = (e) => {
     const key = e.target.dataset?.set;
     if (key) native?.setSetting(key, e.target.checked);
+    if (e.target.dataset?.beta) native?.setBeta(e.target.dataset.beta, e.target.checked);
   };
   for (const el of [view, pop]) {
     el.addEventListener('click', onClick);

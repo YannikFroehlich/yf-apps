@@ -32,7 +32,8 @@ object Repos {
     val all = listOf(Repo("public", PUBLIC_BASE), Repo("private", PRIVATE_BASE))
 
     class AuthException : IOException("401")
-    class Version(val pkg: String, val code: Long, val url: String, val sha256: String, val name: String)
+    /** beta: release channel "Beta" in the index (scripts/update.sh), only offered when switched on for the app. */
+    class Version(val pkg: String, val code: Long, val url: String, val sha256: String, val name: String, val beta: Boolean = false)
 
     /** Shown in the UI below the login form; null = no problem. */
     @Volatile var loginError: String? = null
@@ -111,7 +112,9 @@ object Repos {
                 val name = names?.let { n -> n.optString("de").ifEmpty { n.optString("en-US") } }.orEmpty().ifEmpty { pkg }
                 val list = versions.keys().asSequence().map { versions.getJSONObject(it) }.map { v ->
                     val file = v.getJSONObject("file")
-                    Version(pkg, v.getJSONObject("manifest").getLong("versionCode"), repo.base + file.getString("name"), file.getString("sha256"), name)
+                    val channels = v.optJSONArray("releaseChannels")
+                    val beta = channels != null && (0 until channels.length()).any { channels.optString(it) == "Beta" }
+                    Version(pkg, v.getJSONObject("manifest").getLong("versionCode"), repo.base + file.getString("name"), file.getString("sha256"), name, beta)
                 }.sortedByDescending { it.code }.toList()
                 if (list.isNotEmpty()) out[pkg] = list
             }
@@ -119,8 +122,10 @@ object Repos {
         return out
     }
 
-    /** Newest version of every app in the cached repos. */
-    fun latest(ctx: Context): Map<String, Version> = versions(ctx).mapValues { it.value.first() }
+    /** Newest version of every app in the cached repos; a beta only for apps with "Beta-Versionen" switched on. */
+    fun latest(ctx: Context): Map<String, Version> = versions(ctx)
+        .mapValues { (pkg, list) -> list.firstOrNull { !it.beta || Prefs.beta(ctx, pkg) } }
+        .filterValues { it != null }.mapValues { it.value!! }
 
     /** One specific version, for going back to an older one. */
     fun version(ctx: Context, pkg: String, code: Long): Version? = versions(ctx)[pkg]?.firstOrNull { it.code == code }
