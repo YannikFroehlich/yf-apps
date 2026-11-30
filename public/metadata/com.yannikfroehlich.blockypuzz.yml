@@ -1,0 +1,10 @@
+Categories:
+  - Games
+License: Proprietary
+AuthorName: Yannik Fröhlich
+Name: YFBlockPuzz
+Summary: Das 9×9-Blockpuzzle
+Description: |-
+  Ziehe Teile aufs Feld und fülle Reihen, Spalten oder 3×3-Felder, um sie zu löschen. Gebaut mit Godot 4; Grafik, Sounds und Musik entstehen im Spiel.
+
+  Fünf Modi: Klassisch, Zeitrausch, Ansturm, 90 Puzzle-Level zum Leerräumen und eine Tages-Challenge mit denselben Teilen für alle. Dazu Combos, Zug zurück, Tipps, tägliche Aufgaben, Erfolge, sechs Themen mit eigener Musik und Muster für Farbenblinde.
