@@ -214,7 +214,7 @@
     const app = pkg && apps?.find((a) => a.pkg === pkg);
     view.innerHTML = app ? detail(app) : overview();
     renderPop();
-    document.title = app ? `${app.name} · YFAppstore` : 'Apps · yfserver';
+    document.title = app ? `${app.name} · YFAppstore` : 'YFAppstore';
     glow(app ? app.color : null);
     // Card spotlight and light color, as yfserver.js does for static cards
     view.querySelectorAll('.yf-app').forEach((c) => {

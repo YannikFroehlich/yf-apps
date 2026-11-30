@@ -1,5 +1,4 @@
 /* Store-specific additions to the yfserver design system (web/yfserver/yfserver.css). Prefix st-. */
-.st-crumb { margin-left: -12px; font-size: 16px; font-weight: 500; letter-spacing: -.03em; }
 body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 /* No blue tap flash in the WebView and mobile browsers; buttons and cards have their own press/hover feedback. */
 * { -webkit-tap-highlight-color: transparent; }
