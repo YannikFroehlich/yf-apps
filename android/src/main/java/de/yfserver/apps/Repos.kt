@@ -137,6 +137,11 @@ object Repos {
         return out.toString()
     }
 
+    /** For the UI: installed apps signed with another key than the store's version (["pkg", ...]). Android refuses
+     *  to update them; the user has to uninstall them once (e.g. after an app got a new signing key). */
+    fun conflictsJson(ctx: Context): String =
+        org.json.JSONArray(latest(ctx).values.filter { otherSigner(ctx.packageManager, it) }.map { it.pkg }).toString()
+
     /** Installed apps with a newer version in the store; apps held on an older version are left alone. */
     fun updates(ctx: Context) = latest(ctx).values.filter { v ->
         Prefs.held(ctx, v.pkg) == null && installedCode(ctx.packageManager, v.pkg)?.let { it < v.code } ?: false

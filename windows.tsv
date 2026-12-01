@@ -1,0 +1,6 @@
+# Windows apps listed on apps.yfserver.de (catalog only: they update themselves via Velopack).
+# GitHub repository and a regex (no backslashes: it goes into a jq string, write [.] for a dot) for the installer asset of its latest release. scripts/update.sh writes
+# repo/windows.json from it on every run; name, text, icon and color live in WINDOWS in web/app.js.
+YannikFroehlich/YFRemote.Server   ^YFRemote-win-Setup-.*[.]exe$
+YannikFroehlich/YFTimeTracker     ^YFTimeTracker-win-Setup[.]exe$
+YannikFroehlich/YFAppCenter       ^YFAppCenter-Setup[.]exe$

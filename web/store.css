@@ -179,3 +179,7 @@ body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 .st-ptr { top: var(--st-top, 0px); }
 body::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20; height: var(--st-top, 0px); pointer-events: none;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+/* Website: Windows apps below the Android list */
+.st-h2-win { margin-top: 64px; }
+.st-win-note { margin: 4px 0 16px; }

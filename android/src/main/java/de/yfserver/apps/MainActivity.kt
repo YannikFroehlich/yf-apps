@@ -209,6 +209,7 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun repos() = Repos.reposJson(ctx)
         @JavascriptInterface fun installed() = Repos.installedJson(ctx)
+        @JavascriptInterface fun conflicts() = Repos.conflictsJson(ctx)
         @JavascriptInterface fun install(pkg: String) = runOnUiThread { ctx.install(pkg) }
         /** code as a string: JS numbers would arrive as doubles. */
         @JavascriptInterface fun installVersion(pkg: String, code: String) = runOnUiThread { ctx.install(pkg, code.toLong()) }

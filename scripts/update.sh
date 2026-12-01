@@ -128,3 +128,22 @@ PY
   s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
   echo "$target: published $(find "$target/repo" -maxdepth 1 -name '*.apk' | wc -l) APKs"
 done
+
+# Windows catalog for the web store: newest installer of every app in windows.tsv as repo/windows.json in the public
+# bucket ({repo: {version, date, name, size, url}}). Every run, cheap; a failing app is left out, never fatal.
+{
+  echo '{'
+  first=1
+  while read -r repo pattern; do
+    entry=$(GH_TOKEN=${OWN_TOKEN:-$GH_TOKEN} gh release view -R "$repo" --json tagName,publishedAt,assets \
+      --jq "{version: (.tagName | ltrimstr(\"v\")), date: .publishedAt, asset: ([.assets[] | select(.name | test(\"$pattern\"))][0])}
+            | select(.asset) | {version, date, name: .asset.name, size: .asset.size, url: .asset.url}" 2>/dev/null) || continue
+    [ -n "$entry" ] || { echo "::warning::windows: $repo has no asset matching $pattern" >&2; continue; }
+    [ $first = 1 ] || echo ','
+    first=0
+    printf '"%s": %s\n' "$repo" "$entry"
+  done < <(grep -v '^\s*#' windows.tsv | grep .)
+  echo '}'
+} > windows.json
+python3 -m json.tool windows.json > /dev/null && s3 cp windows.json "s3://yf-apps/repo/windows.json" --content-type application/json --only-show-errors \
+  && echo "windows: $(python3 -c 'import json; print(len(json.load(open("windows.json"))))') apps" || echo "::warning::windows.json not published"

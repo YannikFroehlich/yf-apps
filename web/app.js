@@ -7,6 +7,8 @@
 //   YFNative.installVersion(pkg, String(versionCode)): an older version (uninstalls a newer one first, Android asks;
 //     the app is then held: no automatic updates until it is updated by hand). YFNative.uninstall(pkg)
 //   YFNative.held()       -> JSON {packageName: versionCode} of the held apps (missing in store versions before 1.0.38)
+//   YFNative.conflicts()  -> JSON [packageName] installed with another signing key than the store's version: Android
+//     refuses the update, the app has to be uninstalled once (missing in older store versions)
 //   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
 //   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
 //   YFNative.statusBar()  -> status bar height in CSS px (the page draws behind it, store.css --st-top; since 1.0.65)
@@ -16,6 +18,19 @@
 (() => {
   const REPO = 'https://repo.yfserver.de/repo';
   const STORE_APP = 'de.yfserver.apps';
+  // Windows apps: catalog on the website only (they update themselves via Velopack). Version, size and installer come
+  // from repo/windows.json, written by scripts/update.sh from windows.tsv; an app without a release links its website.
+  const WINDOWS = [
+    { repo: 'YannikFroehlich/YFRemote.Server', name: 'YFRemote', icon: 'icons/win-yfremote.png', color: '#6366f1',
+      summary: 'Der Server zur App: Handy oder Tablet als Fernbedienung, Touchpad und Controller für den PC.', link: 'https://yfserver.de/projects/yfremote/' },
+    { repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
+      summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker' },
+    { repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
+      summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter' },
+    { name: 'YFToolbox', icon: 'icons/win-yftoolbox.png', color: '#0ea5e9',
+      summary: 'Werkzeugkasten für Bilder und Dateien: Konvertieren, Umbenennen, Hashes, ohne Telemetrie.', link: 'https://yannikfroehlich.github.io/YFToolbox' },
+  ];
+  let windows = {};
   // App colors as on yfserver.de; unknown apps get the neutral text color
   const COLORS = {
     'de.yfserver.yfremote': '#6366f1',
@@ -59,6 +74,7 @@
   let failed = false;
   let installed = {};
   let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
+  let conflicts = [];   // installed with another signing key (native.conflicts)
   const busy = {};      // packageName -> download/install progress 0..1, or 'confirm'
   let query = '', category = ''; // search and category filter of the app list ('' = all)
   const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', System: 'System' };
@@ -100,6 +116,7 @@
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
         held = JSON.parse(native.held?.() || '{}');
+        conflicts = JSON.parse(native.conflicts?.() || '[]');
         const repos = JSON.parse(native.repos() || '[]');
         apps = repos.length ? toApps(repos) : null; // first start: nothing cached yet, the app fetches and calls refresh()
       } else {
@@ -108,6 +125,7 @@
         // Changelogs are optional: the store works without them
         const notes = await fetch(`${REPO}/changelogs.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
         apps = toApps([{ id: 'public', base: REPO, index: await res.json(), notes }]);
+        windows = await fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       }
     } catch (e) {
       console.error(e);
@@ -122,6 +140,7 @@
     if (busy[app.pkg] === 'confirm') return { key: 'busy', text: 'Wartet auf Bestätigung' };
     if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
     if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
+    if (conflicts.includes(app.pkg)) return { key: 'conflict', text: 'Andere Signatur · erst deinstallieren', action: 'Deinstallieren' };
     const name = (code) => app.versions.find((v) => v.manifest.versionCode === code)?.manifest.versionName || code;
     if (held[app.pkg] != null && have < app.latest.manifest.versionCode) return { key: 'held', text: `Bei ${name(have)} geblieben`, action: 'Aktualisieren' };
     if (have < app.latest.manifest.versionCode) return { key: 'update', text: `Update auf ${app.latest.manifest.versionName}`, action: 'Aktualisieren' };
@@ -134,7 +153,8 @@
     }
     const s = state(app);
     if (s.key === 'busy') return `<button class="${cls} st-busy" type="button" disabled style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
-    return `<button class="${cls}" type="button" data-act="${s.key === 'ok' ? 'open' : 'install'}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
+    const act = s.key === 'ok' ? 'open' : s.key === 'conflict' ? 'uninstall-conflict' : 'install';
+    return `<button class="${cls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
   }
 
   // ---------- views ----------
@@ -161,7 +181,30 @@
       ${updatesList(shown)}
       ${native && pending(shown).length ? '<h2 class="st-h2 st-h2-apps yf-rise" style="--i:5">Alle Apps</h2>' : ''}
       ${finder(shown)}
-      <main class="yf-grid">${shown.filter(matches).map(card).join('') || '<p class="yf-muted st-none">Keine App gefunden.</p>'}</main>`;
+      <main class="yf-grid">${shown.filter(matches).map(card).join('') || '<p class="yf-muted st-none">Keine App gefunden.</p>'}</main>
+      ${!native && !query && !category ? windowsList() : ''}`;
+  }
+
+  // Website only: the Windows apps, with the newest installer from windows.json
+  function windowsList() {
+    const cards = WINDOWS.map((w, i) => {
+      const r = w.repo && windows[w.repo];
+      const button = r
+        ? `<a class="yf-chip st-chip-act" href="${esc(r.url)}">Installer <span class="yf-faint">${mb(r.size)}</span></a>`
+        : `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>`;
+      return `<article class="yf-app" style="--app: ${w.color}">
+          <img src="${esc(w.icon)}" alt="">
+          <div><a class="yf-app-name" href="${esc(w.link)}">${esc(w.name)}</a><span class="yf-app-desc">${esc(w.summary)}</span></div>
+          <span class="yf-app-go" aria-hidden="true">↗</span>
+          <div class="yf-app-foot">
+            <span class="yf-app-state">${r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : 'Download auf der Website'}</span>
+            <span class="yf-spacer"></span>${button}
+          </div>
+        </article>`;
+    }).join('');
+    return `<h2 class="st-h2 st-h2-win">Für Windows</h2>
+      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer und aktualisieren sich danach selbst.</p>
+      <div class="yf-grid">${cards}</div>`;
   }
 
   // Search (name, summary, description) and category filter above the app list
@@ -304,7 +347,7 @@
       </section>
       <div class="st-actions yf-rise" style="--i:3">
         ${actionButton(app, 'yf-btn is-primary is-inline')}
-        ${native && installed[app.pkg] != null && app.pkg !== STORE_APP && typeof native.uninstall === 'function'
+        ${native && installed[app.pkg] != null && app.pkg !== STORE_APP && typeof native.uninstall === 'function' && !conflicts.includes(app.pkg)
           ? `<button class="yf-btn is-inline st-uninstall" type="button" data-act="uninstall" data-pkg="${esc(app.pkg)}">Deinstallieren</button>` : ''}
         ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
       </div>
@@ -449,6 +492,11 @@
     else if (act === 'open') native?.open(pkg);
     else if (act === 'uninstall') {
       if (confirm(`${apps.find((a) => a.pkg === pkg)?.name || pkg} deinstallieren? Die Daten der App gehen dabei verloren.`)) native?.uninstall(pkg);
+    } else if (act === 'uninstall-conflict') {
+      const name = apps.find((a) => a.pkg === pkg)?.name || pkg;
+      if (confirm(`${name} ist mit einem anderen Schlüssel signiert als die Version im Store, deshalb lässt Android kein Update zu.
+
+${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere sie vorher, falls die App das anbietet. Danach kannst du ${name} hier neu installieren.`)) native?.uninstall(pkg);
     } else if (act === 'install-version') {
       const app = apps.find((a) => a.pkg === pkg), newer = installed[pkg] > Number(b.dataset.code);
       const msg = `${app.name} ${b.dataset.name} installieren?`
