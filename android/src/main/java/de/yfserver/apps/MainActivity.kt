@@ -16,7 +16,9 @@ import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.JavascriptInterface
+import android.webkit.JsResult
 import android.webkit.WebResourceRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -53,6 +55,7 @@ class MainActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_NEVER // no stretch at the top/bottom edge, feels like an app, not a browser
             addJavascriptInterface(Bridge(), "YFNative")
             webViewClient = Client()
+            webChromeClient = Chrome() // without one confirm() returns false at once: no dialog, nothing happens
         }
         // Edge to edge: the page background runs behind the system bars, the content stays clear of them.
         val root = FrameLayout(this).apply { setBackgroundColor(background); addView(web) }
@@ -164,6 +167,26 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.host == "appassets.androidplatform.net") return false
             try { startActivity(Intent(Intent.ACTION_VIEW, request.url)) } catch (e: Exception) { }
+            return true
+        }
+    }
+
+    /** confirm()/alert() of the page as a plain dialog: no "The page at https://appassets… says" title, German buttons. */
+    private inner class Chrome : WebChromeClient() {
+        override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity).setMessage(message)
+                .setPositiveButton("OK") { _, _ -> result.confirm() }
+                .setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+                .setOnCancelListener { result.cancel() }
+                .show()
+            return true
+        }
+
+        override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            AlertDialog.Builder(this@MainActivity).setMessage(message)
+                .setPositiveButton("OK") { _, _ -> result.confirm() }
+                .setOnCancelListener { result.confirm() }
+                .show()
             return true
         }
     }
