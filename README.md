@@ -58,6 +58,16 @@ themselves via Velopack after the first install.
 2. Add a line to `apps.tsv` and `public/metadata/<applicationId>.yml` (or `private/`).
 3. Push; the workflow publishes it.
 
+## Download counts
+
+The worker counts every full GET of an APK (no IPs, no cookies) in the D1 database `yf-apps-stats` (binding `STATS`,
+table in `worker/schema.sql`). `https://repo.yfserver.de/stats.json` returns `{pkg: {versionCode: n}}` for the public
+repo (`/private/stats.json` behind the login for the private one); the store shows the totals on the detail page and per
+version. Reset: `npx wrangler d1 execute yf-apps-stats --remote --command "DELETE FROM downloads"`.
+
+New versions feed: `https://yfserver.de/changelog.xml` (blog, `/en/changelog.xml` in English), linked in the store's
+head and footer.
+
 ## Worker
 
 `.github/workflows/worker.yml` deploys `worker/` on every push to main that changes it (or by hand under

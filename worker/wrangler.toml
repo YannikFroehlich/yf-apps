@@ -15,3 +15,9 @@ bucket_name = "yf-apps"
 [[r2_buckets]]
 binding = "PRIVATE"
 bucket_name = "yf-apps-private"
+
+# Download counts (schema.sql). The worker counts every full GET of an APK; /stats.json returns the totals.
+[[d1_databases]]
+binding = "STATS"
+database_name = "yf-apps-stats"
+database_id = "890a45cf-2b49-4c91-ab10-81367eced841"

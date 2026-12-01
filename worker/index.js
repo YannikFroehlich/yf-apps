@@ -1,8 +1,10 @@
 // repo.yfserver.de: serves the public F-Droid repo (/repo/...) from bucket PUBLIC and the private one
 // (/private/repo/...) from bucket PRIVATE behind HTTP Basic auth (REPO_USER + secret REPO_PASSWORD).
 // F-Droid clients store user and password per repo. Deploy: see README.
+// Download counts: every full GET of an APK adds one to its row in D1 (STATS, schema.sql), no IPs or cookies.
+// /stats.json (public repo) and /private/stats.json (behind the login) return {pkg: {versionCode: n}}.
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let key;
     try {
@@ -18,6 +20,8 @@ export default {
       bucket = env.PRIVATE;
       key = key.slice('private/'.length);
     }
+    const repo = bucket === env.PUBLIC ? 'public' : 'private';
+    if (key === 'stats.json') return stats(env, repo);
     if (!key.startsWith('repo/') || key.includes('..')) return new Response('Not found', { status: 404 });
 
     const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
@@ -36,9 +40,28 @@ export default {
       headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${object.size}`);
       status = 206;
     }
+    // Count a download once: a plain GET of an APK, or the first part of a resumed one (Range from byte 0)
+    const apk = key.match(/^repo\/([A-Za-z0-9._]+)_(\d+)\.apk$/);
+    const fromStart = !request.headers.has('range') || /^bytes=0-/.test(request.headers.get('range'));
+    if (apk && request.method === 'GET' && fromStart && env.STATS) {
+      ctx.waitUntil(env.STATS.prepare(
+        'INSERT INTO downloads (repo, pkg, version_code, n) VALUES (?1, ?2, ?3, 1) ON CONFLICT (repo, pkg, version_code) DO UPDATE SET n = n + 1',
+      ).bind(repo, apk[1], Number(apk[2])).run().catch(() => {}));
+    }
     return new Response(request.method === 'HEAD' ? null : object.body, { status, headers });
   },
 };
+
+async function stats(env, repo) {
+  const out = {};
+  if (env.STATS) {
+    const { results } = await env.STATS.prepare('SELECT pkg, version_code, n FROM downloads WHERE repo = ?1').bind(repo).all();
+    for (const r of results) (out[r.pkg] ??= {})[r.version_code] = r.n;
+  }
+  const headers = { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' };
+  if (repo === 'public') headers['access-control-allow-origin'] = '*';
+  return new Response(JSON.stringify(out), { headers });
+}
 
 function authorized(request, env) {
   const header = request.headers.get('authorization') || '';

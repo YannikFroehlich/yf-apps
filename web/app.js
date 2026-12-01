@@ -31,6 +31,7 @@
       summary: 'Werkzeugkasten für Bilder und Dateien: Konvertieren, Umbenennen, Hashes, ohne Telemetrie.', link: 'https://yannikfroehlich.github.io/YFToolbox' },
   ];
   let windows = {};
+  let downloads = {};   // {pkg: {versionCode: n}} from repo.yfserver.de/stats.json (counted by the worker)
   // App colors as on yfserver.de; unknown apps get the neutral text color
   const COLORS = {
     'de.yfserver.yfremote': '#6366f1',
@@ -82,6 +83,9 @@
   // ---------- data ----------
   const pick = (o) => o && (o.de ?? o['de-DE'] ?? o['en-US'] ?? Object.values(o)[0]);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // Downloads of one version, or of all versions of an app
+  const dl = (pkg, code) => (code == null ? Object.values(downloads[pkg] || {}).reduce((a, b) => a + b, 0) : downloads[pkg]?.[code] || 0);
+  const count = (n) => `${n} ${n === 1 ? 'Download' : 'Downloads'}`;
   const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', ',')} MB`;
   const date = (ms) => new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
   const android = (sdk) => {
@@ -112,6 +116,9 @@
 
   async function load() {
     failed = false;
+    // Download counts are optional decoration: never block or fail the store on them
+    fetch(`${REPO.replace(/\/repo$/, '')}/stats.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {}))
+      .then((d) => { downloads = d; if (apps) render(); }).catch(() => {});
     try {
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
@@ -316,7 +323,7 @@
     }
     return `<li class="yf-post st-ver">
         <span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
-        <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}</span>
+        <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}${dl(app.pkg, ver.manifest.versionCode) ? ` · ${count(dl(app.pkg, ver.manifest.versionCode))}` : ''}</span>
         <time>${date(ver.added)}</time>
         ${notes ? `<details class="st-notes"${i === 0 ? ' open' : ''}><summary>Was ist neu</summary><div class="yf-prose">${notesHtml(notes)}</div></details>` : ''}
         ${act ? `<div class="st-ver-act">${act}</div>` : ''}
@@ -328,6 +335,7 @@
     const facts = [
       ['Version', `${esc(v.manifest.versionName)} <span class="yf-faint">(${v.manifest.versionCode})</span>`],
       ['Größe', mb(v.file.size)],
+      dl(app.pkg) && ['Downloads', String(dl(app.pkg)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')],
       ['Aktualisiert', date(v.added)],
       ['Benötigt', android(v.manifest.usesSdk?.minSdkVersion) || '–'],
       ['Paket', `<code>${esc(app.pkg)}</code>`],
