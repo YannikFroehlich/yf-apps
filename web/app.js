@@ -18,10 +18,8 @@
   const STORE_APP = 'de.yfserver.apps';
   // App colors as on yfserver.de; unknown apps get the neutral text color
   const COLORS = {
-    'com.yfremote.android': '#6366f1',
     'de.yfserver.yfremote': '#6366f1',
     'io.github.yannikfroehlich.frontlineforge': '#ef4444',
-    'de.yf.paint': '#ec4899',
     'de.yfserver.paint': '#ec4899',
     'com.yfroe.songquiz': '#f59e0b',
     'org.stadttycoon.game': '#b45309',
