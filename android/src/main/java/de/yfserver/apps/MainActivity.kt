@@ -93,6 +93,7 @@ class MainActivity : Activity() {
         pendingDowngrade?.let { (pkg, code) ->
             pendingDowngrade = null
             if (Repos.installedCode(packageManager, pkg) == null) install(pkg, code)
+            else Prefs.hold(this, pkg, null) // kept the app: automatic updates stay on
         }
         js("window.yfStore && yfStore.refresh()")
     }

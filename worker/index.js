@@ -4,7 +4,12 @@
 export default {
   async fetch(request, env) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-    let key = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    let key;
+    try {
+      key = decodeURIComponent(new URL(request.url).pathname.slice(1));
+    } catch {
+      return new Response('Bad request', { status: 400 }); // malformed %-escape
+    }
     let bucket = env.PUBLIC;
     if (key === 'private' || key.startsWith('private/')) {
       if (!authorized(request, env)) {

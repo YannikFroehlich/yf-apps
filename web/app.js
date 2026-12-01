@@ -137,7 +137,7 @@
       <div class="yf-grid">${'<div class="st-skel"></div>'.repeat(4)}</div>`;
 
     const shown = apps.filter((a) => native || a.pkg !== STORE_APP);
-    const updates = native ? shown.filter((a) => state(a).key === 'update') : [];
+    const updates = native ? pending(shown) : []; // same count as the "Updates" box, downloading ones included
     const newest = Math.max(...apps.map((a) => a.updated));
     const storeApp = !native && apps.find((a) => a.pkg === STORE_APP);
     const eyebrow = updates.length
@@ -483,7 +483,7 @@
   function finish() {
     clearTimeout(waiting);
     waiting = 0;
-    const n = (apps || []).filter((a) => state(a).key === 'update').length;
+    const n = pending(apps || []).length;
     label(n ? (n === 1 ? '1 Update verfügbar' : `${n} Updates verfügbar`) : 'Alles aktuell');
     phase('ptr-result');
     setTimeout(() => { if (!waiting && !pull) { phase('ptr-back'); setPull(0); } }, 1100);

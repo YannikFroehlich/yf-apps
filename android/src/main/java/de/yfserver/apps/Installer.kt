@@ -23,6 +23,8 @@ object Installer {
     private val pool = Executors.newSingleThreadExecutor()
     /** Set by MainActivity: an install finished (or failed) for this package. */
     @Volatile var finished: ((String) -> Unit)? = null
+    /** Packages queued or downloading: a second tap (or the update job) must not start a second install and dialog. */
+    private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /**
      * Returns when the APK is handed to Android; the result arrives in InstallReceiver.
@@ -31,9 +33,12 @@ object Installer {
      */
     fun install(ctx: Context, pkg: String, code: Long? = null, foreground: Boolean = true, progress: (Float?) -> Unit = {}): Future<*> {
         val app = ctx.applicationContext
+        if (!active.add(pkg)) return java.util.concurrent.CompletableFuture.completedFuture(Unit)
         progress(0f)
         return pool.submit {
             var name = pkg
+            var id = -1
+            val installer = app.packageManager.packageInstaller
             try {
                 val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
                     ?: throw IllegalStateException("$pkg ${code ?: ""} is not in the store")
@@ -56,13 +61,12 @@ object Installer {
                     throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
                 }
                 Notify.progress(app, pkg, name, null) // installing
-                val installer = app.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(pkg)
                     if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                     if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
                 }
-                val id = installer.createSession(params)
+                id = installer.createSession(params)
                 installer.openSession(id).use { session ->
                     apk.inputStream().use { input ->
                         session.openWrite("base.apk", 0, apk.length()).use { out ->
@@ -74,13 +78,17 @@ object Installer {
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     session.commit(pending.intentSender)
+                    id = -1
                 }
                 apk.delete()
             } catch (e: Exception) {
                 Log.w("Installer", "$pkg: $e")
+                if (id >= 0) runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
                 Notify.result(app, pkg, "$name: Update fehlgeschlagen", e.message ?: e.toString())
                 progress(null)
                 finished?.invoke(pkg)
+            } finally {
+                active.remove(pkg)
             }
         }
     }
@@ -97,13 +105,10 @@ class InstallReceiver : BroadcastReceiver() {
                     else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 // Tapped in the store: show the dialog now. Automatic updates only notify, so the dialog
                 // does not pop up by itself every 30 minutes.
-                if (intent.getBooleanExtra("fg", true)) {
-                    Notify.cancel(ctx, pkg)
-                    try { ctx.startActivity(confirm) } catch (e: Exception) { }
-                } else {
-                    Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
-                        PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                }
+                // The notification stays as a fallback in case Android blocks the dialog.
+                Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
+                    PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                if (intent.getBooleanExtra("fg", true)) try { ctx.startActivity(confirm) } catch (e: Exception) { }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {

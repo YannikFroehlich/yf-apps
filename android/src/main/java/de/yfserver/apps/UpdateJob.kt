@@ -40,12 +40,17 @@ class UpdateJob : JobService() {
             Repos.refresh(ctx)
             val updates = Repos.updates(ctx)
             if (updates.isEmpty()) return
-            if (Prefs.autoUpdate(ctx) && ctx.packageManager.canRequestPackageInstalls()) {
-                // Keep the job (and the process) alive until every APK is handed to Android
-                updates.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
-            } else {
-                Notify.summary(ctx, updates.map { it.name })
-            }
+            // Only updates Android installs without asking run in the background. The others would download the APK
+            // and wait for a confirmation again every 30 minutes: they get one notification, the user updates them in the store.
+            val (silent, ask) = if (Prefs.autoUpdate(ctx) && ctx.packageManager.canRequestPackageInstalls())
+                updates.partition { Repos.silent(ctx, it.pkg) } else Pair(emptyList(), updates)
+            // Only when something new is waiting, not again every 30 minutes for the same updates
+            val key = ask.joinToString(",") { "${it.pkg}:${it.code}" }
+            val prefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            if (ask.isNotEmpty() && key != prefs.getString("notified", null)) Notify.summary(ctx, ask.map { it.name })
+            prefs.edit().putString("notified", key).apply()
+            // Keep the job (and the process) alive until every APK is handed to Android
+            silent.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
         }
     }
 }

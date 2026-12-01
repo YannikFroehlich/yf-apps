@@ -143,6 +143,14 @@ object Repos {
             && !otherSigner(ctx.packageManager, v) // can never update in place: the user reinstalls it by hand
     }
 
+    /** Android 12+ updates this app without asking: this store installed it (and, 14+, no other store owns its updates). */
+    fun silent(ctx: Context, pkg: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 31) return false
+        val src = try { ctx.packageManager.getInstallSourceInfo(pkg) } catch (e: PackageManager.NameNotFoundException) { return false }
+        if (src.installingPackageName != ctx.packageName) return false
+        return android.os.Build.VERSION.SDK_INT < 34 || src.updateOwnerPackageName.let { it == null || it == ctx.packageName }
+    }
+
     /** The installed app is signed with another key than this store version: Android refuses the update. */
     fun otherSigner(pm: PackageManager, v: Version): Boolean {
         val signer = v.signer ?: return false
