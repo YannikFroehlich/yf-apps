@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private var pendingInstall: Pair<String, Long?>? = null
     /** Going back to an older version: waiting for the uninstall of the newer one. */
     private var pendingDowngrade: Pair<String, Long?>? = null
+    /** Status bar height in CSS px: the page draws behind the status bar and pads its content by this (--st-top). */
+    private var statusBar = 0f
     private val assets by lazy {
         WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
     }
@@ -57,15 +59,21 @@ class MainActivity : Activity() {
             webViewClient = Client()
             webChromeClient = Chrome() // without one confirm() returns false at once: no dialog, nothing happens
         }
-        // Edge to edge: the page background runs behind the system bars, the content stays clear of them.
+        // Edge to edge: the page (with its colored light at the top) runs behind the status bar and keeps its content
+        // clear of it via --st-top (store.css, blurred strip under the status icons); the other bars get padding.
         val root = FrameLayout(this).apply { setBackgroundColor(background); addView(web) }
         root.setOnApplyWindowInsetsListener { v, insets ->
+            val top: Int
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                v.setPadding(bars.left, 0, bars.right, bars.bottom)
+                top = bars.top
             } else @Suppress("DEPRECATION") {
-                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                v.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                top = insets.systemWindowInsetTop
             }
+            statusBar = top / resources.displayMetrics.density
+            setStatusBarCss()
             insets
         }
         setContentView(root)
@@ -110,6 +118,8 @@ class MainActivity : Activity() {
     }
 
     private fun js(code: String) = web.evaluateJavascript(code, null)
+
+    private fun setStatusBarCss() = js("document.documentElement.style.setProperty('--st-top', '${statusBar}px')")
 
     private fun refresh() = thread {
         Repos.refresh(this)
@@ -156,6 +166,8 @@ class MainActivity : Activity() {
     }
 
     private inner class Client : WebViewClient() {
+        override fun onPageFinished(view: WebView, url: String) = setStatusBarCss()
+
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
             if (url.startsWith("${Repos.PRIVATE_BASE}/")) {

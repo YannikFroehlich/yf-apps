@@ -167,3 +167,10 @@ body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 .st-cats { flex: none; }
 .st-none { grid-column: 1 / -1; padding: 24px 0; }
 .st-h2-apps + .st-find { margin-top: 0; }
+
+/* Android app: the WebView runs behind the status bar, MainActivity sets --st-top to its height (0 on the web).
+   The page light shows through; a blurred strip keeps the status icons readable over scrolled content. */
+.yf-wrap { padding-top: var(--st-top, 0px); }
+.st-ptr { top: var(--st-top, 0px); }
+body::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20; height: var(--st-top, 0px); pointer-events: none;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
