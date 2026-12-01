@@ -138,6 +138,11 @@ body.ptr-pull.ptr-ready .st-ptr-icons img { animation: st-hop .45s var(--yf-ease
 /* Checking: a wave runs through the icons, the glow turns */
 body.ptr-waiting .st-ptr-icons img { animation: st-hop 1.05s var(--yf-ease) calc(var(--i) * 110ms) infinite; }
 body.ptr-waiting .st-ptr-pill::before { animation: st-glow 2.2s linear infinite; }
+/* Checking: an aura in the app colors turns behind the top edge (and the status bar in the app), fades out after */
+.st-ptr::before { content: ""; position: fixed; top: -80px; left: -25%; right: -25%; z-index: -1; height: calc(var(--st-top, 0px) + 260px);
+  background: conic-gradient(from var(--ptr-a) at 50% 0, var(--glow)); filter: blur(70px) saturate(1.4); opacity: 0; transition: opacity .9s var(--yf-ease);
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+body.ptr-waiting .st-ptr::before { opacity: .5; animation: st-glow 4s linear infinite; }
 /* Result: the pill gives a small nod */
 body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 @keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-8px) scale(1.07); } }

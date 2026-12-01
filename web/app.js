@@ -502,7 +502,9 @@
   function fill() {
     const list = (apps || []).filter((a) => a.pkg !== STORE_APP).slice(0, 5);
     const n = list.length || 1;
-    ptr.innerHTML = `<div class="st-ptr-pill" style="--glow: conic-gradient(${[...list, list[0] || { color: 'var(--yf-text)' }].map((a) => a.color).join(', ')})">
+    // --glow (color stops) on the container: the pill's glow and the aura at the top edge (store.css) both use it
+    ptr.style.setProperty('--glow', [...list, list[0] || { color: 'var(--yf-text)' }].map((a) => a.color).join(', '));
+    ptr.innerHTML = `<div class="st-ptr-pill">
         <div class="st-ptr-icons">${list.map((a, i) => `<span style="--x:${(i - (n - 1) / 2) * 34}px; --r:${(i - (n - 1) / 2) * -14}deg; --i:${i}"><img src="${esc(a.icon)}" alt=""></span>`).join('')}</div>
         <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
   }
