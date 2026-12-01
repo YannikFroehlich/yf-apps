@@ -56,6 +56,8 @@
   let installed = {};
   let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
   const busy = {};      // packageName -> download/install progress 0..1
+  let query = '', category = ''; // search and category filter of the app list ('' = all)
+  const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', System: 'System' };
 
   // ---------- data ----------
   const pick = (o) => o && (o.de ?? o['de-DE'] ?? o['en-US'] ?? Object.values(o)[0]);
@@ -79,6 +81,7 @@
           name: pick(m.name) || pkg, summary: pick(m.summary) || '', description: pick(m.description) || '',
           icon: pick(m.icon)?.name ? base + pick(m.icon).name : 'icon.svg',
           shots: (pick(m.screenshots?.phone) || []).map((f) => base + f.name),
+          categories: m.categories || [],
           source: m.sourceCode, web: m.webSite, updated: m.lastUpdated || vs[0].added,
           color: COLORS[pkg] || 'var(--yf-text)', versions: vs, latest: vs[0],
         });
@@ -152,7 +155,22 @@
       </section>
       ${updatesList(shown)}
       ${native && pending(shown).length ? '<h2 class="st-h2 st-h2-apps yf-rise" style="--i:5">Alle Apps</h2>' : ''}
-      <main class="yf-grid">${shown.map(card).join('')}</main>`;
+      ${finder(shown)}
+      <main class="yf-grid">${shown.filter(matches).map(card).join('') || '<p class="yf-muted st-none">Keine App gefunden.</p>'}</main>`;
+  }
+
+  // Search (name, summary, description) and category filter above the app list
+  const fold = (t) => String(t).toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''); // "Ü" finds "u"
+  const matches = (a) => (!category || a.categories.includes(category))
+    && fold(`${a.name} ${a.summary} ${a.description}`).includes(fold(query.trim()));
+  function finder(list) {
+    const cats = [...new Set(list.flatMap((a) => a.categories))].sort((a, b) => (CATEGORIES[a] || a).localeCompare(CATEGORIES[b] || b, 'de'));
+    const seg = (key, text) => `<button type="button" class="${category === key ? 'is-on' : ''}" data-act="category" data-cat="${esc(key)}" aria-pressed="${category === key}">${esc(text)}</button>`;
+    return `<div class="st-find yf-rise" style="--i:5">
+        <label class="st-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" data-search value="${esc(query)}" placeholder="Apps durchsuchen" aria-label="Apps durchsuchen" autocomplete="off" enterkeyhint="search"></label>
+        ${cats.length > 1 ? `<div class="yf-seg st-cats">${seg('', 'Alle')}${cats.map((c) => seg(c, CATEGORIES[c] || c)).join('')}</div>` : ''}
+      </div>`;
   }
 
   // Apps with a newer version, including those whose update is downloading right now (they stay in the list until done)
@@ -305,7 +323,11 @@
   function render() {
     const pkg = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     const app = pkg && apps?.find((a) => a.pkg === pkg);
+    // Typing in the search re-renders the list: keep the focus and cursor in the new input
+    const typing = document.activeElement?.matches?.('[data-search]') ? document.activeElement.selectionStart : null;
     view.innerHTML = app ? detail(app) : overview();
+    const search = typing != null && view.querySelector('[data-search]');
+    if (search) { search.focus(); search.setSelectionRange(typing, typing); }
     renderPop();
     document.title = app ? `${app.name} · YFAppstore` : 'YFAppstore';
     glow(app ? app.color : null);
@@ -429,6 +451,7 @@
         + '\n\nAutomatische Updates sind danach für diese App pausiert, bis du sie wieder aktualisierst.';
       if (confirm(msg)) native.installVersion(pkg, b.dataset.code);
     } else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
+    else if (act === 'category') { category = b.dataset.cat; render(); }
     else if (act === 'logout') native?.logout();
     else if (act === 'close-pop' && popShown) history.back();
   };
@@ -439,6 +462,7 @@
     native?.login(String(f.get('user')), String(f.get('pass')));
     e.target.reset();
   };
+  view.addEventListener('input', (e) => { if (e.target.matches('[data-search]')) { query = e.target.value; render(); } });
   const onChange = (e) => {
     const key = e.target.dataset?.set;
     if (key) native?.setSetting(key, e.target.checked);
