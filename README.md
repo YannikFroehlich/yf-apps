@@ -29,6 +29,13 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 - Design: copy of the yfserver design system in `web/yfserver/` (source `yfserver-infra/design/`, copy again after a change); store additions in `store.css` (prefix `st-`). `build.sh` puts content hashes on the CSS/JS links. Local preview: yfserver-infra `.claude/launch.json` → `apps-web` (port 4324).
 - App colors live in `COLORS` in `app.js`; icons and screenshots come from `<repo>/metadata/<applicationId>/en-US/` (`icon.png`, `phoneScreenshots/*.jpg`; fdroid takes PNG/JPEG only and no longer extracts icons from APKs).
 
+## Windows apps on the website
+
+`windows.tsv` lists Windows apps (GitHub repo + regex of the installer asset, `[.]` instead of `\.`). `scripts/update.sh`
+writes `repo/windows.json` (newest version, date, size, download URL) on every run; `WINDOWS` in `web/app.js` holds name,
+text, icon (`web/icons/win-*.png`), color and link. Website only, the Android app does not show them. They update
+themselves via Velopack after the first install.
+
 ## Android app "YFAppstore" (`android/`)
 
 - Kotlin, `de.yfserver.apps`, minSdk 29. `MainActivity` shows `../web` from the assets (WebViewAssetLoader, `https://appassets.androidplatform.net/assets/`) and provides `window.YFNative` (contract at the top of `web/app.js`).
