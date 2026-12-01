@@ -32,7 +32,7 @@ object Repos {
     val all = listOf(Repo("public", PUBLIC_BASE), Repo("private", PRIVATE_BASE))
 
     class AuthException : IOException("401")
-    class Version(val pkg: String, val code: Long, val url: String, val sha256: String, val name: String)
+    class Version(val pkg: String, val code: Long, val url: String, val sha256: String, val name: String, val signer: String? = null)
 
     /** Shown in the UI below the login form; null = no problem. */
     @Volatile var loginError: String? = null
@@ -111,7 +111,9 @@ object Repos {
                 val name = names?.let { n -> n.optString("de").ifEmpty { n.optString("en-US") } }.orEmpty().ifEmpty { pkg }
                 val list = versions.keys().asSequence().map { versions.getJSONObject(it) }.map { v ->
                     val file = v.getJSONObject("file")
-                    Version(pkg, v.getJSONObject("manifest").getLong("versionCode"), repo.base + file.getString("name"), file.getString("sha256"), name)
+                    val manifest = v.getJSONObject("manifest")
+                    val signer = manifest.optJSONObject("signer")?.optJSONArray("sha256")?.optString(0)
+                    Version(pkg, manifest.getLong("versionCode"), repo.base + file.getString("name"), file.getString("sha256"), name, signer)
                 }.sortedByDescending { it.code }.toList()
                 if (list.isNotEmpty()) out[pkg] = list
             }
@@ -138,6 +140,15 @@ object Repos {
     /** Installed apps with a newer version in the store; apps held on an older version are left alone. */
     fun updates(ctx: Context) = latest(ctx).values.filter { v ->
         Prefs.held(ctx, v.pkg) == null && installedCode(ctx.packageManager, v.pkg)?.let { it < v.code } ?: false
+            && !otherSigner(ctx.packageManager, v) // can never update in place: the user reinstalls it by hand
+    }
+
+    /** The installed app is signed with another key than this store version: Android refuses the update. */
+    fun otherSigner(pm: PackageManager, v: Version): Boolean {
+        val signer = v.signer ?: return false
+        if (installedCode(pm, v.pkg) == null) return false
+        val cert = signer.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        return !pm.hasSigningCertificate(v.pkg, cert, PackageManager.CERT_INPUT_SHA256)
     }
 
     /** GET with the repo password, but only for the private repo: it is never sent anywhere else. */

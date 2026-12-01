@@ -42,7 +42,7 @@ class UpdateJob : JobService() {
             if (updates.isEmpty()) return
             if (Prefs.autoUpdate(ctx) && ctx.packageManager.canRequestPackageInstalls()) {
                 // Keep the job (and the process) alive until every APK is handed to Android
-                updates.map { Installer.install(ctx, it.pkg) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
+                updates.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
             } else {
                 Notify.summary(ctx, updates.map { it.name })
             }

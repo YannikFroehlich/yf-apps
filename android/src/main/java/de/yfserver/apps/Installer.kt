@@ -29,7 +29,7 @@ object Installer {
      * code: a specific (older) version, null = the newest. Android cannot downgrade in place: MainActivity
      * uninstalls a newer installed version first.
      */
-    fun install(ctx: Context, pkg: String, code: Long? = null, progress: (Float?) -> Unit = {}): Future<*> {
+    fun install(ctx: Context, pkg: String, code: Long? = null, foreground: Boolean = true, progress: (Float?) -> Unit = {}): Future<*> {
         val app = ctx.applicationContext
         progress(0f)
         return pool.submit {
@@ -38,6 +38,8 @@ object Installer {
                 val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
                     ?: throw IllegalStateException("$pkg ${code ?: ""} is not in the store")
                 name = v.name
+                if (Repos.otherSigner(app.packageManager, v))
+                    throw IllegalStateException("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.")
                 Notify.progress(app, pkg, name, 0)
                 val apk = File(app.cacheDir, "$pkg.apk")
                 var last = -1
@@ -68,7 +70,7 @@ object Installer {
                             session.fsync(out)
                         }
                     }
-                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name)
+                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name).putExtra("fg", foreground)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     session.commit(pending.intentSender)
@@ -93,10 +95,15 @@ class InstallReceiver : BroadcastReceiver() {
                 // First install, or an update of an app another installer put on the phone: Android asks once.
                 val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                     else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT))?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
-                // From the background Android may not show the dialog directly, so the notification opens it too.
-                Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
-                    PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                try { ctx.startActivity(confirm) } catch (e: Exception) { }
+                // Tapped in the store: show the dialog now. Automatic updates only notify, so the dialog
+                // does not pop up by itself every 30 minutes.
+                if (intent.getBooleanExtra("fg", true)) {
+                    Notify.cancel(ctx, pkg)
+                    try { ctx.startActivity(confirm) } catch (e: Exception) { }
+                } else {
+                    Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
+                        PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {

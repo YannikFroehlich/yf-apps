@@ -3,6 +3,7 @@ package de.yfserver.apps
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -31,7 +32,7 @@ class MainActivity : Activity() {
     /** Waiting for the "install unknown apps" setting: package and version (null = newest). */
     private var pendingInstall: Pair<String, Long?>? = null
     /** Going back to an older version: waiting for the uninstall of the newer one. */
-    private var pendingDowngrade: Pair<String, Long>? = null
+    private var pendingDowngrade: Pair<String, Long?>? = null
     private val assets by lazy {
         WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
     }
@@ -125,6 +126,18 @@ class MainActivity : Activity() {
             // Android cannot install an older version over a newer one: uninstall first (Android asks), then onResume installs.
             pendingDowngrade = pkg to code
             uninstall(pkg)
+            return
+        }
+        val v = (if (code == null) Repos.latest(this)[pkg] else Repos.version(this, pkg, code))
+        if (v != null && Repos.otherSigner(packageManager, v)) {
+            // Signed with another key (e.g. installed before it came to the store): Android only installs it fresh
+            AlertDialog.Builder(this)
+                .setTitle("${v.name} neu installieren?")
+                .setMessage("Die installierte Version hat einen anderen Signaturschlüssel, Android kann sie nicht aktualisieren. " +
+                    "${v.name} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.")
+                .setPositiveButton("Neu installieren") { _, _ -> pendingDowngrade = pkg to code; uninstall(pkg) }
+                .setNegativeButton("Abbrechen", null)
+                .show()
             return
         }
         Installer.install(this, pkg, code) { fraction ->
