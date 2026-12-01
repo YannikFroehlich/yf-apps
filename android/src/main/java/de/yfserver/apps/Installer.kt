@@ -23,6 +23,8 @@ object Installer {
     private val pool = Executors.newSingleThreadExecutor()
     /** Set by MainActivity: an install finished (or failed) for this package. */
     @Volatile var finished: ((String) -> Unit)? = null
+    /** Set by MainActivity: Android waits for the user to confirm the install of this package. */
+    @Volatile var waiting: ((String) -> Unit)? = null
     /** Packages queued or downloading: a second tap (or the update job) must not start a second install and dialog. */
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -38,6 +40,7 @@ object Installer {
         return pool.submit {
             var name = pkg
             var id = -1
+            val apk = File(app.cacheDir, "$pkg.apk")
             val installer = app.packageManager.packageInstaller
             try {
                 val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
@@ -46,7 +49,6 @@ object Installer {
                 if (Repos.otherSigner(app.packageManager, v))
                     throw IllegalStateException("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.")
                 Notify.progress(app, pkg, name, 0)
-                val apk = File(app.cacheDir, "$pkg.apk")
                 var last = -1
                 Repos.download(app, v.url, apk) { done, total ->
                     val pct = if (total > 0) (done * 100 / total).toInt() else 0
@@ -57,7 +59,6 @@ object Installer {
                     }
                 }
                 if (!Repos.sha256(apk).equals(v.sha256, ignoreCase = true)) {
-                    apk.delete()
                     throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
                 }
                 Notify.progress(app, pkg, name, null) // installing
@@ -75,12 +76,12 @@ object Installer {
                         }
                     }
                     val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name).putExtra("fg", foreground)
+                        .putExtra("update", Repos.installedCode(app.packageManager, pkg) != null)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     session.commit(pending.intentSender)
                     id = -1
                 }
-                apk.delete()
             } catch (e: Exception) {
                 Log.w("Installer", "$pkg: $e")
                 if (id >= 0) runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
@@ -88,6 +89,7 @@ object Installer {
                 progress(null)
                 finished?.invoke(pkg)
             } finally {
+                apk.delete() // Android has its own copy once committed; after a failure it is useless
                 active.remove(pkg)
             }
         }
@@ -106,15 +108,23 @@ class InstallReceiver : BroadcastReceiver() {
                 // Tapped in the store: show the dialog now. Automatic updates only notify, so the dialog
                 // does not pop up by itself every 30 minutes.
                 // The notification stays as a fallback in case Android blocks the dialog.
+                Installer.waiting?.invoke(pkg)
                 Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
                     PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 if (intent.getBooleanExtra("fg", true)) try { ctx.startActivity(confirm) } catch (e: Exception) { }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
-                    PendingIntent.getActivity(ctx, pkg.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
+                if (!intent.getBooleanExtra("fg", true)) {
+                    // Automatic update: one notification for all apps of this run instead of one per app
+                    Notify.cancel(ctx, pkg)
+                    Notify.updated(ctx, name)
+                } else {
+                    val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                        PendingIntent.getActivity(ctx, pkg.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
+                    }
+                    val title = if (intent.getBooleanExtra("update", true)) "$name aktualisiert" else "$name installiert"
+                    Notify.result(ctx, pkg, title, "Version aus YFAppstore installiert", open)
                 }
-                Notify.result(ctx, pkg, "$name aktualisiert", "Version aus YFAppstore installiert", open)
                 Installer.finished?.invoke(pkg)
             }
             else -> {
@@ -174,6 +184,20 @@ object Notify {
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(names.joinToString(", "))
+            .setAutoCancel(true)
+            .setContentIntent(openStore(ctx))
+            .build())
+    }
+
+    /** Automatic updates: names collect per UpdateJob run (it clears "updated"), shown as one notification. */
+    fun updated(ctx: Context, name: String) {
+        val prefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val names = (prefs.getString("updated", "")!!.split("\n").filter { it.isNotEmpty() } + name).distinct()
+        prefs.edit().putString("updated", names.joinToString("\n")).apply()
+        nm(ctx).notify(2, Notification.Builder(ctx, UPDATES)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(if (names.size == 1) "${names[0]} aktualisiert" else "${names.size} Apps aktualisiert")
+            .setContentText(if (names.size == 1) "Automatisch aus YFAppstore aktualisiert" else names.joinToString(", "))
             .setAutoCancel(true)
             .setContentIntent(openStore(ctx))
             .build())

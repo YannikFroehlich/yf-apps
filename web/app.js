@@ -10,7 +10,8 @@
 //   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
 //   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
-// window.yfStore.progress(pkg, fraction | null) while an APK downloads and installs.
+// window.yfStore.progress(pkg, fraction | 'confirm' | null) while an APK downloads and installs
+// ('confirm': Android waits for the user to confirm the install).
 (() => {
   const REPO = 'https://repo.yfserver.de/repo';
   const STORE_APP = 'de.yfserver.apps';
@@ -55,7 +56,7 @@
   let failed = false;
   let installed = {};
   let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
-  const busy = {};      // packageName -> download/install progress 0..1
+  const busy = {};      // packageName -> download/install progress 0..1, or 'confirm'
   let query = '', category = ''; // search and category filter of the app list ('' = all)
   const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', System: 'System' };
 
@@ -115,6 +116,7 @@
   // ---------- state of an app (only in the Android app) ----------
   function state(app) {
     const have = installed[app.pkg];
+    if (busy[app.pkg] === 'confirm') return { key: 'busy', text: 'Wartet auf Bestätigung' };
     if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
     if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
     const name = (code) => app.versions.find((v) => v.manifest.versionCode === code)?.manifest.versionName || code;
@@ -128,7 +130,7 @@
       return `<a class="${cls}" href="${esc(app.base + app.latest.file.name)}" download>APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></a>`;
     }
     const s = state(app);
-    if (s.key === 'busy') return `<button class="${cls} st-busy" type="button" disabled style="--p:${busy[app.pkg]}">${esc(s.text)}</button>`;
+    if (s.key === 'busy') return `<button class="${cls} st-busy" type="button" disabled style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
     return `<button class="${cls}" type="button" data-act="${s.key === 'ok' ? 'open' : 'install'}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
   }
 

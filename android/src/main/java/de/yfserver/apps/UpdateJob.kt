@@ -49,6 +49,7 @@ class UpdateJob : JobService() {
             val prefs = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
             if (ask.isNotEmpty() && key != prefs.getString("notified", null)) Notify.summary(ctx, ask.map { it.name })
             prefs.edit().putString("notified", key).apply()
+            if (silent.isNotEmpty()) prefs.edit().remove("updated").apply() // Notify.updated: only this run's apps
             // Keep the job (and the process) alive until every APK is handed to Android
             silent.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
         }

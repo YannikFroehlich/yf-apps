@@ -82,6 +82,7 @@ class MainActivity : Activity() {
             }
         }
 
+        Installer.waiting = { pkg -> runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, 'confirm')") } }
         Installer.finished = { pkg -> runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, null); yfStore.refresh()") } }
         UpdateJob.schedule(this)
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
