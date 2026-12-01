@@ -1,0 +1,27 @@
+Categories:
+  - System
+License: Proprietary
+AuthorName: Yannik Fröhlich
+WebSite: https://yfserver.de/projects/yfremote/
+SourceCode: https://github.com/YannikFroehlich/YFRemote.Server
+IssueTracker: https://github.com/YannikFroehlich/YFRemote.Server/issues
+Name: YFRemote
+Summary: "Fernzugriff auf deine Geräte: PC, Laptop oder Android – Bildschirm, Maus, Tastatur und mehr"
+Description: |-
+  Fernzugriff und Fernbedienung für die eigenen Geräte, wie eine Fernwartungs-App: Windows- und Linux-PCs
+  mit YFRemote.Server und andere Android-Geräte mit dieser App. Das Handy steuert andere Geräte und lässt
+  sich unter „Freigeben“ auch selbst von ihnen steuern.
+
+  Bildschirm: den PC live sehen und bedienen, mit Ton, Vollbild und Monitor-Auswahl; unter Windows auf
+  Wunsch auch Sperrbildschirm und Administrator-Fenster.
+
+  Dateien und Zwischenablage: Zwischenablage abgleichen, Dateien in beide Richtungen schicken, aus jeder
+  App an ein Gerät teilen.
+
+  Fernbedienung: Touchpad und Tastatur, Medienleiste, eigene Buttons und Makros, Lautstärkemixer,
+  Präsentationen, OBS und ein Timer zum Herunterfahren.
+
+  Controller: virtueller Xbox-Controller für Spiele, bis zu vier Spieler; per Bluetooth auch als Gamepad.
+
+  Findet Geräte im Netzwerk selbst und weckt PCs per Wake-on-LAN. Von unterwegs klappt es über ein privates
+  VPN wie Tailscale. Den Server für Windows und Linux gibt es auf https://github.com/YannikFroehlich/YFRemote.Server/releases.
