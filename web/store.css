@@ -125,18 +125,18 @@ body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .st-ptr { visibility: v
   transform: translateY(calc(var(--ptr-d) - 72px)) scale(calc(.82 + var(--ptr-p) * .18)); opacity: min(1, calc(var(--ptr-p) * 2.2)); }
 .st-ptr-pill::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; filter: blur(16px);
   background: conic-gradient(from calc(var(--ptr-p) * 200deg + var(--ptr-a)), var(--glow)); opacity: calc(var(--ptr-p) * .5); }
-/* App icons: a fanned stack that spreads into a row as you pull */
+/* Dots: start on one point and spread into a row as you pull */
 .st-ptr-icons { position: relative; width: 100%; height: 30px; }
-.st-ptr-icons span { position: absolute; left: 50%; top: 0; width: 30px; height: 30px; margin-left: -15px; z-index: var(--i);
-  transform: translateX(calc(var(--x) * var(--ptr-p))) rotate(calc(var(--r) * (1 - var(--ptr-p)))) scale(calc(.72 + var(--ptr-p) * .28)); }
-.st-ptr-icons img { display: block; width: 30px; height: 30px; border-radius: 9px; box-shadow: 0 3px 10px rgb(0 0 0 / .28); }
+.st-ptr-icons span { position: absolute; left: 50%; top: 12px; width: 12px; height: 12px; margin-left: -6px; z-index: var(--i);
+  transform: translateX(calc(var(--x) * var(--ptr-p))) scale(calc(.72 + var(--ptr-p) * .28)); }
+.st-ptr-icons i { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--yf-text); }
 .st-ptr-t { font-size: 12.5px; font-weight: 500; color: var(--yf-faint); white-space: nowrap; transition: color .2s; }
 body.ptr-ready .st-ptr-t, body.ptr-result .st-ptr-t { color: var(--yf-text); }
 body:is(.ptr-waiting, .ptr-result, .ptr-back) :is(.st-ptr-pill, .st-ptr-icons span) { transition: transform .6s var(--yf-ease), opacity .35s; }
-/* Armed: the icons hop once, one after the other */
-body.ptr-pull.ptr-ready .st-ptr-icons img { animation: st-hop .45s var(--yf-ease) calc(var(--i) * 45ms) both; }
-/* Checking: a wave runs through the icons, the glow turns */
-body.ptr-waiting .st-ptr-icons img { animation: st-hop 1.05s var(--yf-ease) calc(var(--i) * 110ms) infinite; }
+/* Armed: the dots hop once, one after the other */
+body.ptr-pull.ptr-ready .st-ptr-icons i { animation: st-hop .45s var(--yf-ease) calc(var(--i) * 45ms) both; }
+/* Checking: a wave runs through the dots, the glow turns */
+body.ptr-waiting .st-ptr-icons i { animation: st-hop 1s var(--yf-ease) calc(var(--i) * 120ms) infinite; }
 body.ptr-waiting .st-ptr-pill::before { animation: st-glow 2.2s linear infinite; }
 /* Checking: an aura in the app colors turns behind the top edge (and the status bar in the app), fades out after */
 .st-ptr::before { content: ""; position: fixed; top: -80px; left: -25%; right: -25%; z-index: -1; height: calc(var(--st-top, 0px) + 260px);
@@ -145,7 +145,7 @@ body.ptr-waiting .st-ptr-pill::before { animation: st-glow 2.2s linear infinite;
 body.ptr-waiting .st-ptr::before { opacity: .5; animation: st-glow 4s linear infinite; }
 /* Result: the pill gives a small nod */
 body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
-@keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-8px) scale(1.07); } }
+@keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-10px); } }
 @keyframes st-glow { to { --ptr-a: 360deg; } }
 @keyframes st-nod { 40% { scale: 1.05; } }
 @media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before { animation: none !important; } }

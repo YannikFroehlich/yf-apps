@@ -35,8 +35,9 @@ class MainActivity : Activity() {
     private var pendingInstall: Pair<String, Long?>? = null
     /** Going back to an older version: waiting for the uninstall of the newer one. */
     private var pendingDowngrade: Pair<String, Long?>? = null
-    /** Status bar height in CSS px: the page draws behind the status bar and pads its content by this (--st-top). */
-    private var statusBar = 0f
+    /** Status bar height in CSS px: the page draws behind the status bar and pads its content by this (--st-top).
+     *  Pushed on every inset change and read by app.js at start (YFNative.statusBar), so neither order loses it. */
+    @Volatile private var statusBar = 0f
     private val assets by lazy {
         WebViewAssetLoader.Builder().addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
     }
@@ -166,8 +167,6 @@ class MainActivity : Activity() {
     }
 
     private inner class Client : WebViewClient() {
-        override fun onPageFinished(view: WebView, url: String) = setStatusBarCss()
-
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             val url = request.url.toString()
             if (url.startsWith("${Repos.PRIVATE_BASE}/")) {
@@ -215,6 +214,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun installVersion(pkg: String, code: String) = runOnUiThread { ctx.install(pkg, code.toLong()) }
         @JavascriptInterface fun uninstall(pkg: String) = runOnUiThread { Prefs.hold(ctx, pkg, null); ctx.uninstall(pkg) }
         @JavascriptInterface fun held() = Prefs.heldJson(ctx)
+        @JavascriptInterface fun statusBar() = statusBar
         @JavascriptInterface fun open(pkg: String) = runOnUiThread {
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
         }

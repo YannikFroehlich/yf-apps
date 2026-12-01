@@ -9,6 +9,7 @@
 //   YFNative.held()       -> JSON {packageName: versionCode} of the held apps (missing in store versions before 1.0.38)
 //   YFNative.account()    -> JSON {user, loggedIn, error} for the private repo; login(user, pass) / logout()
 //   YFNative.settings()   -> JSON {autoUpdate, wifiOnly, silentPossible, version}; setSetting(key, bool)
+//   YFNative.statusBar()  -> status bar height in CSS px (the page draws behind it, store.css --st-top; since 1.0.65)
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
 // window.yfStore.progress(pkg, fraction | 'confirm' | null) while an APK downloads and installs
 // ('confirm': Android waits for the user to confirm the install).
@@ -48,6 +49,8 @@
   const ANDROID = { 21: '5', 23: '6', 24: '7', 26: '8', 28: '9', 29: '10', 30: '11', 31: '12', 33: '13', 34: '14', 35: '15', 36: '16' };
 
   const native = window.YFNative;
+  // Read here, not only pushed by the app: an inset change before the page loaded would otherwise be lost
+  if (native?.statusBar) document.documentElement.style.setProperty('--st-top', `${native.statusBar()}px`);
   const view = document.getElementById('view');
   const root = document.documentElement;
   document.body.classList.toggle('is-app', !!native);
@@ -498,14 +501,14 @@
     }
   };
   const phase = (cls) => { body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result'); body.classList.add(cls); };
-  // Up to five app icons (stack position -> row position), the glow takes their colors.
+  // Four dots that spread from one point into a row as you pull and bounce in a wave while checking;
+  // the glow and the aura take the colors of up to five apps.
   function fill() {
     const list = (apps || []).filter((a) => a.pkg !== STORE_APP).slice(0, 5);
-    const n = list.length || 1;
     // --glow (color stops) on the container: the pill's glow and the aura at the top edge (store.css) both use it
     ptr.style.setProperty('--glow', [...list, list[0] || { color: 'var(--yf-text)' }].map((a) => a.color).join(', '));
     ptr.innerHTML = `<div class="st-ptr-pill">
-        <div class="st-ptr-icons">${list.map((a, i) => `<span style="--x:${(i - (n - 1) / 2) * 34}px; --r:${(i - (n - 1) / 2) * -14}deg; --i:${i}"><img src="${esc(a.icon)}" alt=""></span>`).join('')}</div>
+        <div class="st-ptr-icons">${[0, 1, 2, 3].map((i) => `<span style="--x:${(i - 1.5) * 22}px; --i:${i}"><i></i></span>`).join('')}</div>
         <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
   }
   function finish() {
