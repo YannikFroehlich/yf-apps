@@ -37,6 +37,7 @@
     'de.yfserver.yfremote': '#6366f1',
     'io.github.yannikfroehlich.frontlineforge': '#ef4444',
     'de.yfserver.paint': '#ec4899',
+    'de.yfserver.notes': '#29b6f6',
     'com.yfroe.songquiz': '#f59e0b',
     'de.yfserver.stadttycoon': '#b45309',
     'de.yfserver.blockypuzz': '#d4a95f',
@@ -78,7 +79,7 @@
   let conflicts = [];   // installed with another signing key (native.conflicts)
   const busy = {};      // packageName -> download/install progress 0..1, or 'confirm'
   let query = '', category = ''; // search and category filter of the app list ('' = all)
-  const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', System: 'System' };
+  const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', Office: 'Büro', System: 'System' };
 
   // ---------- data ----------
   const pick = (o) => o && (o.de ?? o['de-DE'] ?? o['en-US'] ?? Object.values(o)[0]);
