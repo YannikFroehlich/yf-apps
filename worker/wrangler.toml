@@ -7,6 +7,10 @@ routes = [{ pattern = "repo.yfserver.de", custom_domain = true }]
 [vars]
 REPO_USER = "yannik"
 # REPO_PASSWORD is a secret: npx wrangler secret put REPO_PASSWORD
+# GH_DISPATCH_TOKEN is a secret too (starts the store update, see index.js and README)
+
+[triggers]
+crons = ["*/15 * * * *"]
 
 [[r2_buckets]]
 binding = "PUBLIC"

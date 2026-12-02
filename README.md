@@ -14,7 +14,7 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 ## How it works
 
 - `apps.tsv` lists every app: repo, GitHub repository, APK asset pattern of its latest release.
-- `.github/workflows/update.yml` runs every 15 minutes (repo is public, so Actions minutes are free; GitHub pauses schedules after 60 days without a commit, re-enable under Actions), on every push and by hand. `scripts/update.sh` downloads the newest APK
+- `.github/workflows/update.yml` runs every 15 minutes, on every push and by hand (repo is public, so Actions minutes are free). GitHub's own schedule skips runs for hours, so the worker's cron trigger starts it every 15 minutes through the API (worker secret `GH_DISPATCH_TOKEN`, see Worker); the GitHub schedule stays as a fallback. `scripts/update.sh` downloads the newest APK
   of each app, and only if a version is new: syncs the published APKs from R2, runs `fdroid update` (signs the index with the
   repo key) and uploads the result. `archive_older: 3` keeps the 3 newest versions per app.
 - R2 buckets `yf-apps` (public repo) and `yf-apps-private`, both private buckets. `worker/` (Cloudflare Worker
@@ -78,4 +78,8 @@ template "Edit Cloudflare Workers". By hand (PowerShell blocks `npx.ps1`, so `np
 cd worker
 npx.cmd wrangler deploy
 npx.cmd wrangler secret put REPO_PASSWORD
+npx.cmd wrangler secret put GH_DISPATCH_TOKEN
 ```
+
+`GH_DISPATCH_TOKEN`: fine-grained GitHub token, repository `yf-apps` only, permission "Actions: Read and write". The worker's
+cron (every 15 min) uses it to start the "Update repos" workflow. Without it the cron does nothing. Expires, renew it.

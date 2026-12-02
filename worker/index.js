@@ -3,7 +3,19 @@
 // F-Droid clients store user and password per repo. Deploy: see README.
 // Download counts: every full GET of an APK adds one to its row in D1 (STATS, schema.sql), no IPs or cookies.
 // /stats.json (public repo) and /private/stats.json (behind the login) return {pkg: {versionCode: n}}.
+// Cron (wrangler.toml, every 15 min): starts the "Update repos" workflow, because GitHub's own schedule often skips
+// runs for hours. Needs the secret GH_DISPATCH_TOKEN (fine-grained, yf-apps only, Actions: read and write).
 export default {
+  async scheduled(event, env, ctx) {
+    if (!env.GH_DISPATCH_TOKEN) return;
+    const r = await fetch('https://api.github.com/repos/YannikFroehlich/yf-apps/actions/workflows/update.yml/dispatches', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: 'application/vnd.github+json', 'user-agent': 'yf-apps-repo-worker' },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+    if (!r.ok) throw new Error(`dispatch failed: ${r.status} ${await r.text()}`);
+  },
+
   async fetch(request, env, ctx) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let key;
