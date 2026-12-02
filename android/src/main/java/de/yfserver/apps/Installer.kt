@@ -27,6 +27,8 @@ object Installer {
     @Volatile var waiting: ((String) -> Unit)? = null
     /** Packages queued or downloading: a second tap (or the update job) must not start a second install and dialog. */
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Automatic updates wait at most this long for the app to leave the screen; below the UpdateJob interval. */
+    private const val WAIT_MS = 25 * 60 * 1000L
 
     /**
      * Returns when the APK is handed to Android; the result arrives in InstallReceiver.
@@ -79,7 +81,14 @@ object Installer {
                         .putExtra("update", Repos.installedCode(app.packageManager, pkg) != null)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                    session.commit(pending.intentSender)
+                    if (!foreground && Build.VERSION.SDK_INT >= 34) {
+                        // Automatic update: Android installs it only while the app is not on screen, so an update
+                        // never closes an app mid-use. Not done within WAIT_MS: STATUS_FAILURE_TIMEOUT, the next
+                        // UpdateJob run (30 min) tries again.
+                        installer.commitSessionAfterInstallConstraintsAreMet(id, pending.intentSender,
+                            PackageInstaller.InstallConstraints.Builder().setAppNotTopVisibleRequired().build(), WAIT_MS)
+                        Notify.cancel(app, pkg) // no "Gleich fertig" for minutes while it waits
+                    } else session.commit(pending.intentSender)
                     id = -1
                 }
             } catch (e: Exception) {
@@ -128,7 +137,8 @@ class InstallReceiver : BroadcastReceiver() {
                 Installer.finished?.invoke(pkg)
             }
             else -> {
-                if (status == PackageInstaller.STATUS_FAILURE_ABORTED) Notify.cancel(ctx, pkg)
+                // TIMEOUT: an automatic update waited for the app to leave the screen; the next run tries again
+                if (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT) Notify.cancel(ctx, pkg)
                 else Notify.result(ctx, pkg, "$name: Update fehlgeschlagen",
                     intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status")
                 Installer.finished?.invoke(pkg)
