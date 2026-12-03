@@ -234,6 +234,14 @@
   // Apps with a newer version, including those whose update is downloading right now (they stay in the list until done)
   const pending = (list) => list.filter((a) => installed[a.pkg] != null && held[a.pkg] == null && installed[a.pkg] < a.latest.manifest.versionCode);
 
+  // "Was ist neu" of every version between the installed one and the newest, under its update row
+  function news(app) {
+    const vs = app.versions.filter((v) => v.manifest.versionCode > installed[app.pkg] && v.notes);
+    if (!vs.length) return '';
+    const body = vs.map((v) => (vs.length > 1 ? `<h4>${esc(v.manifest.versionName)}</h4>` : '') + notesHtml(v.notes)).join('');
+    return `<details class="st-notes st-up-notes"><summary>Was ist neu</summary><div class="yf-prose">${body}</div></details>`;
+  }
+
   // App only: "Updates" box on the start page, one row per app with old -> new version and its own button
   function updatesList(list) {
     const ups = native ? pending(list) : [];
@@ -248,7 +256,7 @@
           <a class="st-up-text" href="#/${esc(a.pkg)}"><b>${esc(a.name)}</b>
             <span class="yf-faint">${from(a) ? `${esc(from(a))} → ` : ''}${esc(a.latest.manifest.versionName)} · ${mb(a.latest.file.size)}</span></a>
           ${actionButton(a, 'yf-btn is-inline st-up-btn')}
-        </div>`).join('')}
+        </div>${news(a)}`).join('')}
       </section>`;
   }
 
@@ -278,7 +286,24 @@
     return popHead('Einstellungen')
       + toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')
       + toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')
+      + historyList()
       + `<p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>`;
+  }
+
+  // Last installs and failures with their reason (YFNative.history, missing in older store versions)
+  function historyList() {
+    if (typeof native.history !== 'function') return '';
+    let list = [];
+    try { list = JSON.parse(native.history() || '[]').reverse().slice(0, 10); } catch { return ''; }
+    if (!list.length) return '';
+    const when = (t) => new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    return `<h3 class="st-hist-h">Verlauf</h3><ul class="st-hist">${list.map((h) => {
+      const app = (apps || []).find((a) => a.pkg === h.pkg);
+      const ver = app?.versions.find((v) => v.manifest.versionCode === h.code)?.manifest.versionName || '';
+      const what = h.ok ? (h.auto ? 'automatisch aktualisiert' : 'installiert') : 'fehlgeschlagen';
+      return `<li><span class="yf-dot${h.ok ? '' : ' is-warn'}"></span><span><b>${esc(app?.name || h.pkg)} ${esc(ver)}</b> ${what}
+        <span class="yf-faint">· ${when(h.t)}</span>${!h.ok && h.msg ? `<span class="yf-muted st-hist-msg">${esc(h.msg)}</span>` : ''}</span></li>`;
+    }).join('')}</ul>`;
   }
 
   function card(app, i) {

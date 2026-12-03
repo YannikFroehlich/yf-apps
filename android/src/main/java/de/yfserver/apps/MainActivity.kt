@@ -228,6 +228,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun installVersion(pkg: String, code: String) = runOnUiThread { ctx.install(pkg, code.toLong()) }
         @JavascriptInterface fun uninstall(pkg: String) = runOnUiThread { Prefs.hold(ctx, pkg, null); ctx.uninstall(pkg) }
         @JavascriptInterface fun held() = Prefs.heldJson(ctx)
+        @JavascriptInterface fun history() = History.json(ctx)
         @JavascriptInterface fun statusBar() = statusBar
         @JavascriptInterface fun open(pkg: String) = runOnUiThread {
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
