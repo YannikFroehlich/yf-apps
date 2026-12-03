@@ -146,6 +146,7 @@
   function state(app) {
     const have = installed[app.pkg];
     if (busy[app.pkg] === 'confirm') return { key: 'busy', text: 'Wartet auf Bestätigung' };
+    if (busy[app.pkg] >= 1) return { key: 'busy', text: 'Installiert …' };
     if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
     if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
     if (conflicts.includes(app.pkg)) return { key: 'conflict', text: 'Andere Signatur · erst deinstallieren', action: 'Deinstallieren' };
