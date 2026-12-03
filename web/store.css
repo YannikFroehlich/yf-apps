@@ -36,6 +36,14 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-busy { cursor: default; color: var(--yf-text) !important; border-color: var(--yf-line-2) !important;
   background: linear-gradient(90deg, color-mix(in srgb, var(--yf-brand) 38%, transparent) calc(var(--p, 0) * 100%), var(--yf-soft) 0) !important; }
 .st-busy::after { display: none; }
+.st-busy.st-installing {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--yf-brand) 34%, transparent) 25%, color-mix(in srgb, var(--yf-brand) 58%, transparent) 50%, color-mix(in srgb, var(--yf-brand) 34%, transparent) 75%) 0 0 / 250% 100% !important;
+  animation: st-shine 1.4s linear infinite; }
+.st-busy.st-installing::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -2px;
+  border: 2px solid color-mix(in srgb, var(--yf-text) 25%, transparent); border-top-color: var(--yf-text);
+  border-radius: 50%; animation: st-spin .75s linear infinite; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
 .st-shots { display: flex; gap: 12px; margin: 36px -24px 0; padding: 0 24px 8px; scroll-padding-inline: 24px; overflow-x: auto; scroll-snap-type: x mandatory; }
 .st-shots a { flex: none; scroll-snap-align: start; border-radius: 14px; overflow: hidden; border: 1px solid var(--yf-line); }
 .st-shots img { display: block; height: 240px; width: auto; transition: transform .6s var(--yf-ease); }
@@ -148,7 +156,7 @@ body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 @keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-10px); } }
 @keyframes st-glow { to { --ptr-a: 360deg; } }
 @keyframes st-nod { 40% { scale: 1.05; } }
-@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy.st-installing, .st-busy.st-installing::before { animation: none !important; } }
 
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }

@@ -163,7 +163,10 @@
     const s = state(app);
     // Waiting for Android's confirmation: tappable, so a cancelled or hidden confirm screen can be opened again
     if (busy[app.pkg] === 'confirm') return `<button class="${cls}" type="button" data-act="install" data-pkg="${esc(app.pkg)}">Bestätigen</button>`;
-    if (s.key === 'busy') return `<button class="${cls} st-busy" type="button" disabled style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
+    if (s.key === 'busy') {
+      const installing = typeof busy[app.pkg] === 'number' && busy[app.pkg] >= 1;
+      return `<button class="${cls} st-busy${installing ? ' st-installing' : ''}" type="button" disabled style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
+    }
     const act = s.key === 'ok' ? 'open' : s.key === 'conflict' ? 'uninstall-conflict' : 'install';
     return `<button class="${cls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
   }
