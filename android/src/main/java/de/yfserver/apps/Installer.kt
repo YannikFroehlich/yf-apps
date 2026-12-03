@@ -29,6 +29,8 @@ object Installer {
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Automatic updates wait at most this long for the app to leave the screen; below the UpdateJob interval. */
     private const val WAIT_MS = 25 * 60 * 1000L
+    /** Open sessions of this store from which on all are dropped before a new install (Android's limit: 50). */
+    private const val MAX_OPEN_SESSIONS = 20
 
     /**
      * Returns when the APK is handed to Android; the result arrives in InstallReceiver.
@@ -69,6 +71,11 @@ object Installer {
                     if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                     if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
                 }
+                // Sessions that never finish (an automatic update waiting for a confirmation nobody gives, or for the app
+                // to leave the screen) stay open, and Android allows only 50 per installer: then every install fails with
+                // "Too many active sessions". A new install of an app replaces its old session; with many open, all go.
+                val mine = installer.mySessions
+                for (s in mine) if (s.appPackageName == pkg || mine.size >= MAX_OPEN_SESSIONS) runCatching { installer.abandonSession(s.sessionId) }
                 id = installer.createSession(params)
                 installer.openSession(id).use { session ->
                     apk.inputStream().use { input ->
