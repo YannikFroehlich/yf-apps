@@ -93,6 +93,10 @@ class MainActivity : Activity() {
 
         Installer.waiting = { pkg -> runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, 'confirm')") } }
         Installer.finished = { pkg -> runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, null); yfStore.refresh()") } }
+        Installer.progress = { pkg, f -> runOnUiThread { js("window.yfStore && yfStore.progress(${JSONObject.quote(pkg)}, ${f ?: "null"})") } }
+        Installer.failed = { name, msg -> runOnUiThread {
+            if (!isFinishing) AlertDialog.Builder(this).setTitle("$name: Update fehlgeschlagen").setMessage(msg).setPositiveButton("OK", null).show()
+        } }
         UpdateJob.schedule(this)
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
         refresh()
@@ -124,7 +128,11 @@ class MainActivity : Activity() {
 
     private fun refresh() = thread {
         Repos.refresh(this)
-        runOnUiThread { js("window.yfStore && yfStore.refresh()") }
+        runOnUiThread {
+            js("window.yfStore && yfStore.refresh()")
+            // Installs started before this screen (automatic updates) show their progress too
+            for ((pkg, f) in Installer.running()) js("window.yfStore && yfStore.progress(${JSONObject.quote(pkg)}, $f)")
+        }
     }
 
     /** code: an older version (the app is then held there, no automatic updates); null = the newest. */
@@ -134,6 +142,13 @@ class MainActivity : Activity() {
             pendingInstall = pkg to code
             startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
             return
+        }
+        // Waiting for a confirmation the user cancelled or swiped away: show Android's screen again instead of a new download
+        if (code == null) Installer.confirms[pkg]?.let { confirm ->
+            if (packageManager.packageInstaller.mySessions.any { it.appPackageName == pkg }) {
+                try { startActivity(confirm); return } catch (e: Exception) { }
+            }
+            Installer.confirms.remove(pkg)
         }
         val newest = Repos.latest(this)[pkg]?.code
         Prefs.hold(this, pkg, code?.takeIf { it != newest })
@@ -156,9 +171,7 @@ class MainActivity : Activity() {
                 .show()
             return
         }
-        Installer.install(this, pkg, code) { fraction ->
-            runOnUiThread { js("yfStore.progress(${JSONObject.quote(pkg)}, ${fraction ?: "null"})") }
-        }
+        Installer.install(this, pkg, code)
     }
 
     /** Android's own uninstall dialog; the result shows in onResume (installed list refreshed). */
