@@ -31,16 +31,34 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-head .yf-sub { margin-top: 8px; font-size: 16px; }
 .st-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .st-actions .yf-btn { min-width: 180px; }
-/* Progress fill in soft brand green, text in the normal text color: readable at 0 % and 100 %, also on the
-   primary button (white fill with white text before) */
-.st-busy { cursor: default; color: var(--yf-text) !important; border-color: var(--yf-line-2) !important;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--yf-brand) 38%, transparent) calc(var(--p, 0) * 100%), var(--yf-soft) 0) !important; }
-.st-busy::after { display: none; }
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* Tactile spring press on interactive controls */
+:is(.yf-btn, .st-chip-act, .st-cats button, .yf-icon-btn) { transition: transform .22s cubic-bezier(.34, 1.56, .64, 1), background-color .2s, border-color .2s, color .2s, box-shadow .25s; }
+:is(.yf-btn, .st-chip-act, .st-cats button, .yf-icon-btn):not(:disabled):active { transform: scale(.94); }
+.yf-app { transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), border-color .25s, box-shadow .25s; }
+.yf-app:active { transform: scale(.985); }
+/* Progress fill in luminous brand green with GPU-interpolated --p, glowing leading edge, and flowing wave */
+.st-busy {
+  position: relative; overflow: hidden; isolation: isolate; cursor: default;
+  color: var(--yf-text) !important;
+  border-color: color-mix(in srgb, var(--yf-brand) 52%, var(--yf-line-2)) !important;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--yf-brand) 36%, transparent) 0%,
+    color-mix(in srgb, var(--yf-brand) 58%, transparent) calc(var(--p) * 100%),
+    color-mix(in srgb, #fff 55%, var(--yf-brand)) calc(var(--p) * 100%),
+    var(--yf-soft) calc(var(--p) * 100% + 2px)) !important;
+  transition: --p .28s cubic-bezier(.22, 1, .36, 1), border-color .35s, box-shadow .35s;
+  animation: st-busy-in .32s cubic-bezier(.34, 1.56, .64, 1); }
+.st-busy::after {
+  content: ""; display: block; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  width: calc(var(--p) * 100%);
+  background: linear-gradient(105deg, transparent 10%, color-mix(in srgb, #fff 30%, var(--yf-brand)) 48%, transparent 86%) 0 0 / 220% 100%;
+  animation: st-shine 1.35s linear infinite;
+  transition: width .28s cubic-bezier(.22, 1, .36, 1); }
 /* Installing: luminous brand-green pill with liquid glass sweep, breathing glow, and smooth eased spinner */
 .st-busy.st-installing {
-  position: relative; overflow: hidden; isolation: isolate;
-  border-color: color-mix(in srgb, var(--yf-brand) 65%, var(--yf-line-2)) !important;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--yf-brand) 44%, transparent), color-mix(in srgb, var(--yf-brand) 28%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--yf-brand) 72%, var(--yf-line-2)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--yf-brand) 48%, transparent), color-mix(in srgb, var(--yf-brand) 30%, transparent)) !important;
   animation: st-inst-glow 2s ease-in-out infinite; }
 .st-busy.st-installing::before {
   content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px;
@@ -48,14 +66,22 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
   border-top-color: var(--yf-text); border-right-color: color-mix(in srgb, var(--yf-text) 65%, transparent);
   border-radius: 50%; animation: st-spin .8s cubic-bezier(.55, .15, .45, .85) infinite; }
 .st-busy.st-installing::after {
-  content: ""; display: block; position: absolute; inset: 0; pointer-events: none; z-index: -1;
-  background: linear-gradient(110deg, transparent 15%, color-mix(in srgb, #fff 36%, var(--yf-brand)) 48%, transparent 82%);
-  transform: translateX(-120%); animation: st-sweep 1.5s cubic-bezier(.4, 0, .2, 1) infinite; }
+  width: 100%;
+  background: linear-gradient(110deg, transparent 15%, color-mix(in srgb, #fff 38%, var(--yf-brand)) 48%, transparent 82%);
+  transform: translateX(-120%); animation: st-sweep 1.45s cubic-bezier(.4, 0, .2, 1) infinite; }
+/* Completion pulse when an app just finished installing or updating */
+.st-done { animation: st-done-pop .9s cubic-bezier(.22, 1, .36, 1); }
+@keyframes st-busy-in { 0% { transform: scale(.94); } 100% { transform: scale(1); } }
 @keyframes st-spin { to { transform: rotate(360deg); } }
 @keyframes st-sweep { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 @keyframes st-inst-glow {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-brand) 0%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent); }
-  50% { box-shadow: 0 0 18px 1px color-mix(in srgb, var(--yf-brand) 42%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 34%, transparent); }
+  50% { box-shadow: 0 0 18px 1px color-mix(in srgb, var(--yf-brand) 44%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 36%, transparent); }
+}
+@keyframes st-done-pop {
+  0% { transform: scale(.92); box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-brand) 65%, transparent); }
+  45% { transform: scale(1.04); box-shadow: 0 0 0 10px color-mix(in srgb, var(--yf-brand) 0%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
 }
 .st-shots { display: flex; gap: 12px; margin: 36px -24px 0; padding: 0 24px 8px; scroll-padding-inline: 24px; overflow-x: auto; scroll-snap-type: x mandatory; }
 .st-shots a { flex: none; scroll-snap-align: start; border-radius: 14px; overflow: hidden; border: 1px solid var(--yf-line); }
@@ -169,7 +195,7 @@ body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 @keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-10px); } }
 @keyframes st-glow { to { --ptr-a: 360deg; } }
 @keyframes st-nod { 40% { scale: 1.05; } }
-@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy.st-installing, .st-busy.st-installing::before, .st-busy.st-installing::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy, .st-busy::before, .st-busy::after, .st-done { animation: none !important; transition: none !important; } }
 
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }

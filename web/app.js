@@ -78,6 +78,7 @@
   let held = {};        // packageName -> versionCode the user went back to (no automatic updates)
   let conflicts = [];   // installed with another signing key (native.conflicts)
   const busy = {};      // packageName -> download/install progress 0..1, or 'confirm'
+  const justDone = {};  // packageName -> timestamp when install finished (for completion pulse)
   let query = '', category = ''; // search and category filter of the app list ('' = all)
   const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', Office: 'Büro', System: 'System' };
 
@@ -165,10 +166,11 @@
     if (busy[app.pkg] === 'confirm') return `<button class="${cls}" type="button" data-act="install" data-pkg="${esc(app.pkg)}">Bestätigen</button>`;
     if (s.key === 'busy') {
       const installing = typeof busy[app.pkg] === 'number' && busy[app.pkg] >= 1;
-      return `<button class="${cls} st-busy${installing ? ' st-installing' : ''}" type="button" disabled style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
+      return `<button class="${cls} st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-pkg="${esc(app.pkg)}" style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
     }
     const act = s.key === 'ok' ? 'open' : s.key === 'conflict' ? 'uninstall-conflict' : 'install';
-    return `<button class="${cls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
+    const doneCls = justDone[app.pkg] && Date.now() - justDone[app.pkg] < 1800 ? ' st-done' : '';
+    return `<button class="${cls}${doneCls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
   }
 
   // ---------- views ----------
@@ -318,7 +320,7 @@
         <div><a class="yf-app-name" href="#/${esc(app.pkg)}">${esc(app.name)}</a><span class="yf-app-desc">${esc(app.summary)}</span></div>
         <span class="yf-app-go" aria-hidden="true">→</span>
         <div class="yf-app-foot">
-          <span class="yf-app-state">${dot}${esc(s ? s.text : app.latest.manifest.versionName)}</span>
+          <span class="yf-app-state">${dot}<span data-state-pkg="${esc(app.pkg)}">${esc(s ? s.text : app.latest.manifest.versionName)}</span></span>
           <span class="yf-spacer"></span>
           ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
           ${native && s.action && s.key !== 'ok' ? actionButton(app, 'yf-chip st-chip-act') : `<span class="yf-hide-sm">${mb(app.latest.file.size)}</span>`}
@@ -651,7 +653,29 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       return done;
     },
     progress(pkg, fraction) {
-      if (fraction == null) delete busy[pkg]; else busy[pkg] = fraction;
+      const prev = busy[pkg];
+      if (fraction == null) {
+        delete busy[pkg];
+        if (prev != null) justDone[pkg] = Date.now();
+        render();
+        return;
+      }
+      busy[pkg] = fraction;
+      // Update existing progress buttons in place so CSS @property --p transitions and animations never reset!
+      if (typeof fraction === 'number' && typeof prev === 'number') {
+        const btns = document.querySelectorAll(`[data-busy-pkg="${CSS.escape(pkg)}"]`);
+        if (btns.length) {
+          const installing = fraction >= 1;
+          const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(fraction * 100)} %`;
+          for (const b of btns) {
+            b.style.setProperty('--p', String(fraction));
+            b.textContent = txt;
+            b.classList.toggle('st-installing', installing);
+          }
+          for (const s of document.querySelectorAll(`[data-state-pkg="${CSS.escape(pkg)}"]`)) s.textContent = txt;
+          return;
+        }
+      }
       render();
     },
   };
