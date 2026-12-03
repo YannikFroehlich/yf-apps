@@ -25,8 +25,26 @@ object Installer {
     @Volatile var finished: ((String) -> Unit)? = null
     /** Set by MainActivity: Android waits for the user to confirm the install of this package. */
     @Volatile var waiting: ((String) -> Unit)? = null
+    /** Set by MainActivity: download/install progress of any install (also automatic ones), null = done. */
+    @Volatile var progress: ((String, Float?) -> Unit)? = null
+    /** Set by MainActivity: an install the user started failed (app name, message); shown as a dialog. */
+    @Volatile var failed: ((String, String) -> Unit)? = null
     /** Packages queued or downloading: a second tap (or the update job) must not start a second install and dialog. */
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Last progress of each active install, so the store can show installs it did not start (UpdateJob). */
+    private val state = java.util.concurrent.ConcurrentHashMap<String, Float>()
+    /** Installs the user tapped, also when an automatic one for the same app was already running. */
+    private val tapped = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** Android's confirm screen per package while it waits: tapping the app again reopens it (cancelled or hidden). */
+    val confirms = java.util.concurrent.ConcurrentHashMap<String, Intent>()
+
+    fun running(): Map<String, Float> = HashMap(state)
+
+    private fun report(pkg: String, f: Float?) {
+        if (f == null) state.remove(pkg) else state[pkg] = f
+        progress?.invoke(pkg, f)
+    }
     /** Automatic updates wait at most this long for the app to leave the screen; below the UpdateJob interval. */
     private const val WAIT_MS = 25 * 60 * 1000L
     /** Open sessions of this store from which on all are dropped before a new install (Android's limit: 50). */
@@ -37,33 +55,52 @@ object Installer {
      * code: a specific (older) version, null = the newest. Android cannot downgrade in place: MainActivity
      * uninstalls a newer installed version first.
      */
-    fun install(ctx: Context, pkg: String, code: Long? = null, foreground: Boolean = true, progress: (Float?) -> Unit = {}): Future<*> {
+    fun install(ctx: Context, pkg: String, code: Long? = null, foreground: Boolean = true): Future<*> {
         val app = ctx.applicationContext
-        if (!active.add(pkg)) return java.util.concurrent.CompletableFuture.completedFuture(Unit)
-        progress(0f)
+        if (foreground) tapped.add(pkg)
+        if (!active.add(pkg)) {
+            // Already running (often an automatic update): show its progress instead of silently doing nothing;
+            // [tapped] makes it ask in the foreground when Android wants a confirmation.
+            report(pkg, state[pkg] ?: 0f)
+            return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+        }
+        report(pkg, 0f)
         return pool.submit {
             var name = pkg
+            var code0 = -1L
             var id = -1
-            val apk = File(app.cacheDir, "$pkg.apk")
             val installer = app.packageManager.packageInstaller
             try {
                 val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
                     ?: throw IllegalStateException("$pkg ${code ?: ""} is not in the store")
                 name = v.name
+                code0 = v.code
                 if (Repos.otherSigner(app.packageManager, v))
                     throw IllegalStateException("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.")
-                Notify.progress(app, pkg, name, 0)
-                var last = -1
-                Repos.download(app, v.url, apk) { done, total ->
-                    val pct = if (total > 0) (done * 100 / total).toInt() else 0
-                    if (pct != last) {
-                        last = pct
-                        progress(pct / 100f)
-                        if (pct % 2 == 0) Notify.progress(app, pkg, name, pct)
+                // The APK stays until the install succeeds: a cancelled confirmation or a failed install does not
+                // download it again, and a broken-off download continues where it stopped (.part).
+                val dir = File(app.cacheDir, "apks").apply { mkdirs() }
+                val apk = File(dir, "$pkg-${v.code}.apk")
+                val part = File(dir, "$pkg-${v.code}.part")
+                dir.listFiles { f -> f.name.startsWith("$pkg-") && f != apk && f != part }?.forEach { it.delete() } // older versions
+                if (apk.exists() && Repos.sha256(apk).equals(v.sha256, ignoreCase = true)) report(pkg, 1f)
+                else {
+                    apk.delete()
+                    Notify.progress(app, pkg, name, 0)
+                    var last = -1
+                    Repos.download(app, v.url, part, resume = true) { done, total ->
+                        val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                        if (pct != last) {
+                            last = pct
+                            report(pkg, pct / 100f)
+                            if (pct % 2 == 0) Notify.progress(app, pkg, name, pct)
+                        }
                     }
-                }
-                if (!Repos.sha256(apk).equals(v.sha256, ignoreCase = true)) {
-                    throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
+                    if (!Repos.sha256(part).equals(v.sha256, ignoreCase = true)) {
+                        part.delete()
+                        throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
+                    }
+                    if (!part.renameTo(apk)) throw java.io.IOException("APK nicht speicherbar")
                 }
                 Notify.progress(app, pkg, name, null) // installing
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -84,11 +121,12 @@ object Installer {
                             session.fsync(out)
                         }
                     }
-                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name).putExtra("fg", foreground)
+                    val fg = pkg in tapped
+                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name).putExtra("fg", fg).putExtra("code", v.code)
                         .putExtra("update", Repos.installedCode(app.packageManager, pkg) != null)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                    if (!foreground && Build.VERSION.SDK_INT >= 34) {
+                    if (!fg && Build.VERSION.SDK_INT >= 34) {
                         // Automatic update: Android installs it only while the app is not on screen, so an update
                         // never closes an app mid-use. Not done within WAIT_MS: STATUS_FAILURE_TIMEOUT, the next
                         // UpdateJob run (30 min) tries again.
@@ -102,11 +140,16 @@ object Installer {
                 Log.w("Installer", "$pkg: $e")
                 if (id >= 0) runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
                 Notify.result(app, pkg, "$name: Update fehlgeschlagen", e.message ?: e.toString())
-                progress(null)
+                // Notifications may be off: an install the user tapped also says so on screen
+                History.add(app, pkg, code0, ok = false, auto = pkg !in tapped, msg = e.message ?: e.toString())
+                if (pkg in tapped) failed?.invoke(name,
+                    if (e is java.io.IOException) "Keine Verbindung zum Store. Internet prüfen und nochmal tippen.\n\n${e.message}" else e.message ?: e.toString())
+                report(pkg, null)
                 finished?.invoke(pkg)
             } finally {
-                apk.delete() // Android has its own copy once committed; after a failure it is useless
                 active.remove(pkg)
+                tapped.remove(pkg)
+                state.remove(pkg)
             }
         }
     }
@@ -124,12 +167,16 @@ class InstallReceiver : BroadcastReceiver() {
                 // Tapped in the store: show the dialog now. Automatic updates only notify, so the dialog
                 // does not pop up by itself every 30 minutes.
                 // The notification stays as a fallback in case Android blocks the dialog.
+                Installer.confirms[pkg] = confirm
                 Installer.waiting?.invoke(pkg)
                 Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
                     PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 if (intent.getBooleanExtra("fg", true)) try { ctx.startActivity(confirm) } catch (e: Exception) { }
             }
             PackageInstaller.STATUS_SUCCESS -> {
+                Installer.confirms.remove(pkg)
+                File(ctx.cacheDir, "apks").listFiles { f -> f.name.startsWith("$pkg-") }?.forEach { it.delete() }
+                History.add(ctx, pkg, intent.getLongExtra("code", -1), ok = true, auto = !intent.getBooleanExtra("fg", true))
                 if (!intent.getBooleanExtra("fg", true)) {
                     // Automatic update: one notification for all apps of this run instead of one per app
                     Notify.cancel(ctx, pkg)
@@ -144,6 +191,10 @@ class InstallReceiver : BroadcastReceiver() {
                 Installer.finished?.invoke(pkg)
             }
             else -> {
+                Installer.confirms.remove(pkg)
+                if (status != PackageInstaller.STATUS_FAILURE_TIMEOUT) History.add(ctx, pkg, intent.getLongExtra("code", -1), ok = false,
+                    auto = !intent.getBooleanExtra("fg", true),
+                    msg = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Abgebrochen" else intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status")
                 // TIMEOUT: an automatic update waited for the app to leave the screen; the next run tries again
                 if (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT) Notify.cancel(ctx, pkg)
                 else Notify.result(ctx, pkg, "$name: Update fehlgeschlagen",
@@ -152,6 +203,23 @@ class InstallReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/** The last installs and failures (files/history.json), newest last, for the store's settings panel. */
+object History {
+    private const val MAX = 30
+
+    @Synchronized fun add(ctx: Context, pkg: String, code: Long, ok: Boolean, auto: Boolean, msg: String? = null) {
+        val f = File(ctx.filesDir, "history.json")
+        val old = runCatching { org.json.JSONArray(f.readText()) }.getOrDefault(org.json.JSONArray())
+        val next = org.json.JSONArray()
+        for (i in maxOf(0, old.length() - MAX + 1) until old.length()) next.put(old.get(i))
+        next.put(org.json.JSONObject().put("t", System.currentTimeMillis()).put("pkg", pkg).put("code", code)
+            .put("ok", ok).put("auto", auto).put("msg", msg ?: ""))
+        runCatching { f.writeText(next.toString()) }
+    }
+
+    @Synchronized fun json(ctx: Context): String = runCatching { File(ctx.filesDir, "history.json").readText() }.getOrDefault("[]")
 }
 
 /** One notification per app: progress while downloading and installing, then the result. */

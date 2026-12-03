@@ -183,3 +183,11 @@ body::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20; height
 /* Website: Windows apps below the Android list */
 .st-h2-win { margin-top: 64px; }
 .st-win-note { margin: 4px 0 16px; }
+
+/* "Was ist neu" under an update row; update and failure history in the settings panel */
+.st-up-notes { margin: -6px 0 10px 58px; }
+.st-hist-h { margin: 20px 0 6px; font-size: 14px; font-weight: 600; }
+.st-hist { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; }
+.st-hist li { display: flex; align-items: flex-start; gap: 10px; }
+.st-hist li .yf-dot { margin-top: 6px; flex: none; }
+.st-hist-msg { display: block; font-size: 12.5px; overflow-wrap: anywhere; }

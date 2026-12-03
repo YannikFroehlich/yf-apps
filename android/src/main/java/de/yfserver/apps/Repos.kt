@@ -165,29 +165,36 @@ object Repos {
     }
 
     /** GET with the repo password, but only for the private repo: it is never sent anywhere else. */
-    private fun open(ctx: Context, url: String): HttpURLConnection {
+    /** [from] > 0: ask for the rest of a file from that byte on (206, or 416 when there is nothing left). */
+    private fun open(ctx: Context, url: String, from: Long = 0L): HttpURLConnection {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15_000
         c.readTimeout = 30_000
         c.setRequestProperty("User-Agent", UA)
+        if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
         if (url.startsWith("$PRIVATE_BASE/")) Account.credentials(ctx)?.let { (user, pass) ->
             val token = Base64.encodeToString("$user:$pass".toByteArray(), Base64.NO_WRAP)
             c.setRequestProperty("Authorization", "Basic $token")
         }
         when (c.responseCode) {
             200 -> return c
+            206, 416 -> if (from > 0) return c else { c.disconnect(); throw IOException("HTTP ${c.responseCode} for $url") }
             401 -> { c.disconnect(); throw AuthException() }
             else -> { c.disconnect(); throw IOException("HTTP ${c.responseCode} for $url") }
         }
     }
 
-    fun download(ctx: Context, url: String, dest: File, progress: ((Long, Long) -> Unit)? = null) {
-        val c = open(ctx, url)
+    /** resume: continue a partial [dest] where it stopped, if the server can (else it starts over). */
+    fun download(ctx: Context, url: String, dest: File, resume: Boolean = false, progress: ((Long, Long) -> Unit)? = null) {
+        val from = if (resume && dest.exists()) dest.length() else 0L
+        val c = open(ctx, url, from)
         try {
-            val total = c.contentLengthLong
-            var done = 0L
+            if (c.responseCode == 416) { dest.delete(); c.disconnect(); return download(ctx, url, dest, false, progress) }
+            val append = c.responseCode == 206
+            var done = if (append) from else 0L
+            val total = if (c.contentLengthLong >= 0) done + c.contentLengthLong else -1L
             c.inputStream.use { input ->
-                dest.outputStream().use { out ->
+                java.io.FileOutputStream(dest, append).use { out ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         val n = input.read(buf)
