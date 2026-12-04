@@ -15,6 +15,10 @@
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
 // window.yfStore.progress(pkg, fraction | 'confirm' | null) while an APK downloads and installs
 // ('confirm': Android waits for the user to confirm the install).
+// Windows: the store section of YFAppCenter shows https://apps.yfserver.de in a WebView2 (window.chrome.webview).
+// It then lists only the Windows apps. The page posts {act: 'hello'} (send state), {act: 'install', repo} (download
+// the installer from windows.json, check its SHA-256, run it silently) and {act: 'open', repo}; YFAppCenter answers
+// with {installed: {repo: version}} and {repo, progress: 0..1 | 'install' | null, error?}.
 (() => {
   const REPO = 'https://repo.yfserver.de/repo';
   const STORE_APP = 'de.yfserver.apps';
@@ -68,6 +72,12 @@
   const native = window.YFNative;
   // Read here, not only pushed by the app: an inset change before the page loaded would otherwise be lost
   if (native?.statusBar) document.documentElement.style.setProperty('--st-top', `${native.statusBar()}px`);
+  const win = !native && window.chrome?.webview;
+  const SELF = 'YannikFroehlich/YFAppCenter'; // the host: updates itself, the store never runs its installer
+  let winInstalled = {}; // repo -> installed version, from YFAppCenter
+  const winBusy = {};    // repo -> download progress 0..1, or 'install'
+  const winError = {};   // repo -> why the last install failed
+  let winLoaded = false;
   const view = document.getElementById('view');
   const root = document.documentElement;
   document.body.classList.toggle('is-app', !!native);
@@ -134,11 +144,14 @@
         // Changelogs are optional: the store works without them
         const notes = await fetch(`${REPO}/changelogs.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
         apps = toApps([{ id: 'public', base: REPO, index: await res.json(), notes }]);
-        windows = await fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       }
     } catch (e) {
       console.error(e);
       failed = true;
+    }
+    if (!native) {
+      windows = await fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      winLoaded = true;
     }
     render();
   }
@@ -175,6 +188,7 @@
 
   // ---------- views ----------
   function overview() {
+    if (win) return winOverview();
     if (failed) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1>
       <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
     if (!apps) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>
@@ -201,25 +215,65 @@
       ${!native && !query && !category ? windowsList() : ''}`;
   }
 
-  // Website only: the Windows apps, with the newest installer from windows.json
+  // In YFAppCenter: only the Windows apps, with install state
+  function winOverview() {
+    if (!winLoaded) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>`;
+    if (!Object.keys(windows).length) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1>
+      <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
+    const ups = WINDOWS.filter((w) => w.repo !== SELF && winInstalled[w.repo] && windows[w.repo] && newer(windows[w.repo].version, winInstalled[w.repo])).length;
+    return `<section class="st-hero">
+        <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? '1 Update verfügbar' : `${ups} Updates verfügbar`}` : `<span class="yf-dot"></span>${WINDOWS.length} Programme`}</p>
+        <h1 class="yf-rise" style="--i:2">Programme.</h1>
+        <p class="yf-sub yf-rise" style="--i:3">Mit einem Klick installieren, danach aktualisieren sie sich selbst.</p>
+      </section>
+      ${windowsList()}`;
+  }
+
+  // Version strings like 2.74.2 or 1.7.0+abc: true when a is newer than b
+  const newer = (a, b) => {
+    const x = String(a).split(/[.+-]/).map(Number), y = String(b).split(/[.+-]/).map(Number);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  };
+
+  // State text and button of a Windows app inside YFAppCenter
+  function winState(w, r) {
+    const have = winInstalled[w.repo], p = winBusy[w.repo];
+    const act = (a, text) => `<button class="yf-chip st-chip-act" type="button" data-act="win-${a}" data-repo="${esc(w.repo)}">${text}</button>`;
+    if (p != null) {
+      const text = p === 'install' ? 'Installiert …' : `Lädt … ${Math.round(p * 100)} %`;
+      return { text, button: `<button class="yf-chip st-chip-act st-busy${p === 'install' ? ' st-installing' : ''}" type="button" disabled style="--p:${p === 'install' ? 1 : p}">${text}</button>` };
+    }
+    if (!r) return { text: 'Download auf der Website', button: `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>` };
+    const error = winError[w.repo] ? `Fehlgeschlagen: ${winError[w.repo]}` : '';
+    if (w.repo === SELF) return { text: have ? `Installiert · ${have}` : 'Läuft gerade', button: '' };
+    if (!have) return { text: error || 'Nicht installiert', button: act('install', 'Installieren') };
+    if (newer(r.version, have)) return { text: error || `Update auf ${r.version}`, button: act('install', 'Aktualisieren'), update: true };
+    return { text: `Installiert · ${have}`, button: act('open', 'Öffnen') };
+  }
+
+  // Website: the Windows apps with the newest installer from windows.json. In YFAppCenter: install, update, open.
   function windowsList() {
     const cards = WINDOWS.map((w, i) => {
       const r = w.repo && windows[w.repo];
-      const button = r
+      const s = win ? winState(w, r) : null;
+      const button = s ? s.button : r
         ? `<a class="yf-chip st-chip-act" href="${esc(r.url)}">Installer <span class="yf-faint">${mb(r.size)}</span></a>`
         : `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>`;
+      const dot = s ? `<span class="yf-dot${s.update ? ' is-warn' : winInstalled[w.repo] ? '' : ' st-off'}"></span>` : '';
       return `<article class="yf-app" style="--app: ${w.color}">
           <img src="${esc(w.icon)}" alt="">
           <div><a class="yf-app-name" href="${esc(w.link)}">${esc(w.name)}</a><span class="yf-app-desc">${esc(w.summary)}</span></div>
           <span class="yf-app-go" aria-hidden="true">↗</span>
           <div class="yf-app-foot">
-            <span class="yf-app-state">${r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : 'Download auf der Website'}</span>
+            <span class="yf-app-state">${dot}${s ? esc(s.text) : r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : 'Download auf der Website'}</span>
             <span class="yf-spacer"></span>${button}
           </div>
         </article>`;
     }).join('');
+    if (win) return `<div class="yf-grid">${cards}</div>`;
     return `<h2 class="st-h2 st-h2-win">Für Windows</h2>
-      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer und aktualisieren sich danach selbst.</p>
+      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer und aktualisieren sich danach selbst. Alle auf einmal: <a class="yf-link" href="https://github.com/YannikFroehlich/YFAppCenter">YFAppCenter</a> hat einen Store-Bereich.</p>
       <div class="yf-grid">${cards}</div>`;
   }
 
@@ -530,7 +584,10 @@
     e.preventDefault();
     const { act, pkg } = b.dataset;
     if (act === 'retry') { apps = null; render(); load(); }
-    else if (act === 'install') native?.install(pkg);
+    else if (act === 'win-install' || act === 'win-open') {
+      delete winError[b.dataset.repo];
+      win?.postMessage({ act: act.slice(4), repo: b.dataset.repo });
+    } else if (act === 'install') native?.install(pkg);
     else if (act === 'open') native?.open(pkg);
     else if (act === 'uninstall') {
       if (confirm(`${apps.find((a) => a.pkg === pkg)?.name || pkg} deinstallieren? Die Daten der App gehen dabei verloren.`)) native?.uninstall(pkg);
@@ -679,6 +736,18 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       render();
     },
   };
+
+  if (win) {
+    win.addEventListener('message', ({ data: m }) => {
+      if (m.installed) winInstalled = m.installed;
+      if (m.repo) {
+        if (m.progress == null) delete winBusy[m.repo]; else winBusy[m.repo] = m.progress;
+        if (m.error) winError[m.repo] = m.error;
+      }
+      render();
+    });
+    win.postMessage({ act: 'hello' });
+  }
 
   render();
   load();
