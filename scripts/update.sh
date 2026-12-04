@@ -130,14 +130,16 @@ PY
 done
 
 # Windows catalog for the web store: newest installer of every app in windows.tsv as repo/windows.json in the public
-# bucket ({repo: {version, date, name, size, url}}). Every run, cheap; a failing app is left out, never fatal.
+# bucket ({repo: {version, date, name, size, url, sha256, key}}). sha256 is GitHub's digest of the asset, key the uninstall
+# registry key; YFAppCenter checks both before it runs an installer. Every run, cheap; a failing app is left out, never fatal.
 {
   echo '{'
   first=1
-  while read -r repo pattern; do
+  while read -r repo pattern key; do
     entry=$(GH_TOKEN=${OWN_TOKEN:-$GH_TOKEN} gh release view -R "$repo" --json tagName,publishedAt,assets \
       --jq "{version: (.tagName | ltrimstr(\"v\")), date: .publishedAt, asset: ([.assets[] | select(.name | test(\"$pattern\"))][0])}
-            | select(.asset) | {version, date, name: .asset.name, size: .asset.size, url: .asset.url}" 2>/dev/null) || continue
+            | select(.asset) | {version, date, name: .asset.name, size: .asset.size, url: .asset.url,
+                               sha256: (.asset.digest // \"\" | ltrimstr(\"sha256:\")), key: \"$key\"}" 2>/dev/null) || continue
     [ -n "$entry" ] || { echo "::warning::windows: $repo has no asset matching $pattern" >&2; continue; }
     [ $first = 1 ] || echo ','
     first=0
