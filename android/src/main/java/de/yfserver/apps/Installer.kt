@@ -29,8 +29,14 @@ object Installer {
     @Volatile var progress: ((String, Float?) -> Unit)? = null
     /** Set by MainActivity: an install the user started failed (app name, message); shown as a dialog. */
     @Volatile var failed: ((String, String) -> Unit)? = null
-    /** Packages queued or downloading: a second tap (or the update job) must not start a second install and dialog. */
+    /** Packages queued, downloading, or committed to PackageInstaller and awaiting its result. */
     private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /** Currently committed PackageInstaller session id per package (cleared by InstallReceiver). */
+    private val committed = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Background sessions waiting on InstallConstraints (replaced cleanly if the user taps Update manually). */
+    private val constraintSessions = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    /** Session ids we intentionally abandoned so InstallReceiver ignores their "Session destroyed" callback. */
+    private val abandoned = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     /** Last progress of each active install, so the store can show installs it did not start (UpdateJob). */
     private val state = java.util.concurrent.ConcurrentHashMap<String, Float>()
     /** Installs the user tapped, also when an automatic one for the same app was already running. */
@@ -45,9 +51,34 @@ object Installer {
         if (f == null) state.remove(pkg) else state[pkg] = f
         progress?.invoke(pkg, f)
     }
+
+    /** True if this callback belongs to a session we intentionally replaced/abandoned (ignore its error). */
+    fun isAbandoned(pkg: String, sessionId: Int): Boolean {
+        if (sessionId >= 0 && abandoned.remove(sessionId)) return true
+        val current = committed[pkg]
+        return sessionId >= 0 && current != null && current != sessionId
+    }
+
+    /** Called by InstallReceiver once Android finishes or aborts a committed session. */
+    fun completeSession(pkg: String, sessionId: Int) {
+        if (sessionId >= 0) {
+            constraintSessions.remove(sessionId)
+            committed.remove(pkg, sessionId)
+        } else {
+            committed.remove(pkg)
+        }
+        // Only clear active/state if no newer session has already taken over for this package.
+        if (committed[pkg] == null) {
+            active.remove(pkg)
+            tapped.remove(pkg)
+            state.remove(pkg)
+            confirms.remove(pkg)
+        }
+    }
+
     /** Automatic updates wait at most this long for the app to leave the screen; below the UpdateJob interval. */
     private const val WAIT_MS = 25 * 60 * 1000L
-    /** Open sessions of this store from which on all are dropped before a new install (Android's limit: 50). */
+    /** Open sessions of this store from which on stale ones are dropped before a new install (Android's limit: 50). */
     private const val MAX_OPEN_SESSIONS = 20
 
     /**
@@ -59,16 +90,38 @@ object Installer {
         val app = ctx.applicationContext
         if (foreground) tapped.add(pkg)
         if (!active.add(pkg)) {
-            // Already running (often an automatic update): show its progress instead of silently doing nothing;
-            // [tapped] makes it ask in the foreground when Android wants a confirmation.
-            report(pkg, state[pkg] ?: 0f)
-            return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+            val existingId = committed[pkg]
+            if (existingId != null) {
+                val live = runCatching { app.packageManager.packageInstaller.mySessions.any { it.sessionId == existingId } }.getOrDefault(false)
+                if (!live) {
+                    // Android already finished/dropped this session without delivering our receiver; reset and continue.
+                    completeSession(pkg, existingId)
+                    if (!active.add(pkg)) {
+                        report(pkg, state[pkg] ?: 0f)
+                        return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+                    }
+                } else if (foreground && constraintSessions.remove(existingId)) {
+                    // User tapped Update manually while a background constraint-wait session was pending: replace it cleanly.
+                    abandoned.add(existingId)
+                    runCatching { app.packageManager.packageInstaller.abandonSession(existingId) }
+                    committed.remove(pkg, existingId)
+                } else {
+                    // Actively installing in Android right now: show its state instead of destroying the running session.
+                    report(pkg, state[pkg] ?: 1f)
+                    return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+                }
+            } else {
+                // Already downloading: show its progress instead of starting a duplicate install.
+                report(pkg, state[pkg] ?: 0f)
+                return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+            }
         }
         report(pkg, 0f)
         return pool.submit {
             var name = pkg
             var code0 = -1L
             var id = -1
+            var handedOff = false
             val installer = app.packageManager.packageInstaller
             try {
                 val v = (if (code == null) Repos.latest(app)[pkg] else Repos.version(app, pkg, code))
@@ -109,11 +162,18 @@ object Installer {
                     if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                     if (Build.VERSION.SDK_INT >= 34) setRequestUpdateOwnership(true)
                 }
-                // Sessions that never finish (an automatic update waiting for a confirmation nobody gives, or for the app
-                // to leave the screen) stay open, and Android allows only 50 per installer: then every install fails with
-                // "Too many active sessions". A new install of an app replaces its old session; with many open, all go.
+                // Drop stale/abandoned sessions for this package (or excess old sessions), never touching another
+                // package's currently committed in-flight session. Mark abandoned ids first so InstallReceiver ignores them.
                 val mine = installer.mySessions
-                for (s in mine) if (s.appPackageName == pkg || mine.size >= MAX_OPEN_SESSIONS) runCatching { installer.abandonSession(s.sessionId) }
+                val liveCommitted = committed.values.toHashSet()
+                for (s in mine) {
+                    val keepOtherLive = s.sessionId in liveCommitted && s.appPackageName != pkg
+                    if (!keepOtherLive && (s.appPackageName == pkg || mine.size >= MAX_OPEN_SESSIONS)) {
+                        abandoned.add(s.sessionId)
+                        constraintSessions.remove(s.sessionId)
+                        runCatching { installer.abandonSession(s.sessionId) }
+                    }
+                }
                 id = installer.createSession(params)
                 installer.openSession(id).use { session ->
                     apk.inputStream().use { input ->
@@ -123,23 +183,36 @@ object Installer {
                         }
                     }
                     val fg = pkg in tapped
-                    val intent = Intent(app, InstallReceiver::class.java).putExtra("pkg", pkg).putExtra("name", name).putExtra("fg", fg).putExtra("code", v.code)
+                    val intent = Intent(app, InstallReceiver::class.java)
+                        .putExtra("pkg", pkg)
+                        .putExtra("name", name)
+                        .putExtra("fg", fg)
+                        .putExtra("code", v.code)
+                        .putExtra("session", id)
                         .putExtra("update", Repos.installedCode(app.packageManager, pkg) != null)
                     // MUTABLE: PackageInstaller adds the status extras to this intent
                     val pending = PendingIntent.getBroadcast(app, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                    committed[pkg] = id
                     if (!fg && Build.VERSION.SDK_INT >= 34) {
                         // Automatic update: Android installs it only while the app is not on screen, so an update
                         // never closes an app mid-use. Not done within WAIT_MS: STATUS_FAILURE_TIMEOUT, the next
                         // UpdateJob run (30 min) tries again.
+                        constraintSessions.add(id)
                         installer.commitSessionAfterInstallConstraintsAreMet(id, pending.intentSender,
                             PackageInstaller.InstallConstraints.Builder().setAppNotTopVisibleRequired().build(), WAIT_MS)
                         Notify.cancel(app, pkg) // no "Gleich fertig" for minutes while it waits
                     } else session.commit(pending.intentSender)
+                    handedOff = true
                     id = -1
                 }
             } catch (e: Exception) {
                 Log.w("Installer", "$pkg: $e")
-                if (id >= 0) runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
+                if (id >= 0) {
+                    abandoned.add(id)
+                    committed.remove(pkg, id)
+                    constraintSessions.remove(id)
+                    runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
+                }
                 Notify.result(app, pkg, "$name: Update fehlgeschlagen", e.message ?: e.toString())
                 // Notifications may be off: an install the user tapped also says so on screen
                 History.add(app, pkg, code0, ok = false, auto = pkg !in tapped, msg = e.message ?: e.toString())
@@ -148,9 +221,13 @@ object Installer {
                 report(pkg, null)
                 finished?.invoke(pkg)
             } finally {
-                active.remove(pkg)
-                tapped.remove(pkg)
-                state.remove(pkg)
+                // Keep active/state/committed intact once handed off to Android; InstallReceiver clears them on completion.
+                if (!handedOff) {
+                    active.remove(pkg)
+                    tapped.remove(pkg)
+                    state.remove(pkg)
+                    committed.remove(pkg)
+                }
             }
         }
     }
@@ -160,7 +237,13 @@ class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val pkg = intent.getStringExtra("pkg") ?: return
         val name = intent.getStringExtra("name") ?: pkg
-        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+        val sessionId = intent.getIntExtra("session", -1)
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        // Ignore "Session destroyed" or stale errors from sessions we intentionally abandoned or replaced.
+        if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_PENDING_USER_ACTION && Installer.isAbandoned(pkg, sessionId)) {
+            return
+        }
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 // First install, or an update of an app another installer put on the phone: Android asks once.
                 val confirm = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -175,7 +258,7 @@ class InstallReceiver : BroadcastReceiver() {
                 if (intent.getBooleanExtra("fg", true)) try { ctx.startActivity(confirm) } catch (e: Exception) { }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                Installer.confirms.remove(pkg)
+                Installer.completeSession(pkg, sessionId)
                 File(ctx.cacheDir, "apks").listFiles { f -> f.name.startsWith("$pkg-") }?.forEach { it.delete() }
                 History.add(ctx, pkg, intent.getLongExtra("code", -1), ok = true, auto = !intent.getBooleanExtra("fg", true))
                 if (!intent.getBooleanExtra("fg", true)) {
@@ -192,14 +275,18 @@ class InstallReceiver : BroadcastReceiver() {
                 Installer.finished?.invoke(pkg)
             }
             else -> {
-                Installer.confirms.remove(pkg)
+                Installer.completeSession(pkg, sessionId)
+                val msg = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Abgebrochen"
+                    else intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status"
                 if (status != PackageInstaller.STATUS_FAILURE_TIMEOUT) History.add(ctx, pkg, intent.getLongExtra("code", -1), ok = false,
                     auto = !intent.getBooleanExtra("fg", true),
-                    msg = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Abgebrochen" else intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status")
+                    msg = msg)
                 // TIMEOUT: an automatic update waited for the app to leave the screen; the next run tries again
                 if (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT) Notify.cancel(ctx, pkg)
-                else Notify.result(ctx, pkg, "$name: Update fehlgeschlagen",
-                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status")
+                else {
+                    Notify.result(ctx, pkg, "$name: Update fehlgeschlagen", msg)
+                    if (intent.getBooleanExtra("fg", true)) Installer.failed?.invoke(name, msg)
+                }
                 Installer.finished?.invoke(pkg)
             }
         }
