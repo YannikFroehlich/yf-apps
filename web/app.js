@@ -23,13 +23,21 @@
   const REPO = 'https://repo.yfserver.de/repo';
   const STORE_APP = 'de.yfserver.apps';
   // Windows apps (they update themselves via Velopack; needs = SupportedOSPlatformVersion of the app). Version, size and installer come from repo/windows.json, written
-  // by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>. shots: screenshots on yfserver.de
-  // (yfserver-blog public/screens/<slug>-<n>.webp, 800 px wide thumbnails <slug>-<n>-800.webp), one caption each.
+  // by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>. shots: [full image, thumbnail, caption];
+  // own ones in web/screens/, the portfolio's on yfserver.de (portfolio() below).
+  // Screenshots of a portfolio project: yfserver-blog public/screens/<slug>-<n>.webp with 800 px thumbnails <slug>-<n>-800.webp
+  function portfolio(slug, captions) {
+    return captions.map((c, i) => [`https://yfserver.de/screens/${slug}-${i + 1}.webp`, `https://yfserver.de/screens/${slug}-${i + 1}-800.webp`, c]);
+  }
   const WINDOWS = [
     { id: 'yfremote', repo: 'YannikFroehlich/YFRemote.Server', name: 'YFRemote', icon: 'icons/win-yfremote.png', color: '#6366f1',
       summary: 'Der Server zur App: Handy oder Tablet als Fernbedienung, Touchpad und Controller für den PC.', link: 'https://yfserver.de/projects/yfremote/', needs: 'Windows 10 (1809) oder 11',
       description: 'Macht Handy oder Tablet zur Fernbedienung für den PC: Touchpad, Tastatur, Bildschirm, Controller, OBS und mehr, im Browser oder per Android-App. Der Server läuft im Infobereich und ist nur im eigenen Netzwerk erreichbar.',
-      shots: { slug: 'yfremote', captions: [
+      shots: [
+        ['screens/yfremote-desktop-1.webp', 'screens/yfremote-desktop-1.webp', 'Windows: andere Geräte fernsteuern, gekoppelte und im Netzwerk gefundene Geräte'],
+        ['screens/yfremote-desktop-2.webp', 'screens/yfremote-desktop-2.webp', 'Windows: Adresse dieses PCs, neues Gerät per PIN oder QR-Code koppeln, Zugriff pro Gerät'],
+        ['screens/yfremote-desktop-3.webp', 'screens/yfremote-desktop-3.webp', 'Windows: Einstellungen für HTTPS, Autostart, Sperrbildschirm und Benachrichtigungen'],
+        ...portfolio('yfremote', [
         'Android-App mit gefundenen PCs, Fernbedienung mit Medienleiste und Touchpad',
         'Bildschirmansicht des PCs, virtuelle Tastatur und Live-Werte von CPU, GPU, RAM und Netzwerk',
         'Lautstärkemixer pro App, OBS-Steuerung und Präsentationsmodus',
@@ -39,13 +47,12 @@
         'Einstellungen: Maus und Scrollen, Tabs ein- und ausblenden, Layout-Profile',
         'Drei Stile für dieselbe Oberfläche: Standard, Futuristisch, Minimalistisch',
         'Android-App: das Handy selbst fernsteuern lassen, Bluetooth-Controller, Verbindungsmenü',
-      ] } },
+      ])] },
     { id: 'yftimetracker', repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
       summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)' },
     { id: 'yfappcenter', repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
       summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11' },
   ];
-  const SHOTS = 'https://yfserver.de/screens/';
   let windows = {};
   let downloads = {};   // {pkg: {versionCode: n}} from repo.yfserver.de/stats.json (counted by the worker)
   // App colors as on yfserver.de; unknown apps get the neutral text color
@@ -295,7 +302,7 @@
     const s = win ? winState(w, r) : null;
     const main = s ? s.button.replace('yf-chip st-chip-act', 'yf-btn is-primary is-inline')
       : r ? `<a class="yf-btn is-primary is-inline" href="${esc(r.url)}">Installer herunterladen <span class="yf-faint">${mb(r.size)}</span></a>` : '';
-    const shots = (w.shots?.captions || []).map((c, i) => `<a href="${SHOTS}${w.shots.slug}-${i + 1}.webp" target="_blank" rel="noopener"><img src="${SHOTS}${w.shots.slug}-${i + 1}-800.webp" alt="${esc(c)}" title="${esc(c)}" loading="lazy"></a>`).join('');
+    const shots = (w.shots || []).map(([full, thumb, c]) => `<a href="${esc(full)}" target="_blank" rel="noopener"><img src="${esc(thumb)}" alt="${esc(c)}" title="${esc(c)}" loading="lazy"></a>`).join('');
     const facts = [
       r && ['Version', esc(r.version)],
       r && ['Größe', mb(r.size)],
