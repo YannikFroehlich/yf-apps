@@ -31,8 +31,6 @@
       summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker' },
     { repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
       summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter' },
-    { name: 'YFToolbox', icon: 'icons/win-yftoolbox.png', color: '#0ea5e9',
-      summary: 'Werkzeugkasten für Bilder und Dateien: Konvertieren, Umbenennen, Hashes, ohne Telemetrie.', link: 'https://yannikfroehlich.github.io/YFToolbox' },
   ];
   let windows = {};
   let downloads = {};   // {pkg: {versionCode: n}} from repo.yfserver.de/stats.json (counted by the worker)
