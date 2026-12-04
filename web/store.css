@@ -19,7 +19,7 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 /* Cards: status dot for apps that are not installed, action chip above the stretched link */
 .yf-dot.st-off { --c: var(--yf-faint); }
 .yf-dot.st-off::after { display: none; }
-.st-chip-act { cursor: pointer; background: none; color: var(--yf-text); font-family: inherit; }
+.st-chip-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; background: none; color: var(--yf-text); font-family: inherit; }
 .st-chip-act:hover { background: var(--yf-text); color: var(--yf-bg); }
 .st-skel { height: 132px; border-radius: 20px; border: 1px solid var(--yf-line); background: linear-gradient(100deg, var(--yf-soft) 30%, color-mix(in srgb, var(--yf-text) 7%, transparent) 50%, var(--yf-soft) 70%) 0 0 / 300% 100%; animation: st-shine 1.6s linear infinite; }
 @keyframes st-shine { to { background-position: -150% 0; } }
@@ -37,52 +37,72 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 :is(.yf-btn, .st-chip-act, .st-cats button, .yf-icon-btn):not(:disabled):active { transform: scale(.94); }
 .yf-app { transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), border-color .25s, box-shadow .25s; }
 .yf-app:active { transform: scale(.985); }
-/* Progress fill in luminous brand green with GPU-interpolated --p, glowing leading edge, and flowing wave */
+/* Progress fill: GPU-composited scaleX bar with luminous leading edge, liquid shimmer sweep, and smooth installing/done transitions */
 .st-busy {
   position: relative; overflow: hidden; isolation: isolate; cursor: default;
   color: var(--yf-text) !important;
-  border-color: color-mix(in srgb, var(--yf-brand) 52%, var(--yf-line-2)) !important;
+  background: color-mix(in srgb, var(--yf-brand) 9%, var(--yf-soft)) !important;
+  border-color: color-mix(in srgb, var(--yf-brand) 44%, var(--yf-line-2)) !important;
+  transition: border-color .35s var(--yf-ease), box-shadow .4s var(--yf-ease), background-color .35s;
+  animation: st-busy-in .34s cubic-bezier(.34, 1.56, .64, 1); }
+.st-fill {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  transform-origin: 0 50%; transform: scaleX(var(--p, 0)); will-change: transform;
   background: linear-gradient(90deg,
-    color-mix(in srgb, var(--yf-brand) 36%, transparent) 0%,
-    color-mix(in srgb, var(--yf-brand) 58%, transparent) calc(var(--p) * 100%),
-    color-mix(in srgb, #fff 55%, var(--yf-brand)) calc(var(--p) * 100%),
-    var(--yf-soft) calc(var(--p) * 100% + 2px)) !important;
-  transition: --p .28s cubic-bezier(.22, 1, .36, 1), border-color .35s, box-shadow .35s;
-  animation: st-busy-in .32s cubic-bezier(.34, 1.56, .64, 1); }
+    color-mix(in srgb, var(--yf-brand) 38%, transparent) 0%,
+    color-mix(in srgb, var(--yf-brand) 68%, transparent) 100%);
+  box-shadow: inset -2px 0 10px color-mix(in srgb, #fff 55%, var(--yf-brand)), inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  transition: transform .36s cubic-bezier(.22, 1, .36, 1), opacity .35s; }
 .st-busy::after {
-  content: ""; display: block; position: absolute; inset: 0; pointer-events: none; z-index: -1;
-  width: calc(var(--p) * 100%);
-  background: linear-gradient(105deg, transparent 10%, color-mix(in srgb, #fff 30%, var(--yf-brand)) 48%, transparent 86%) 0 0 / 220% 100%;
-  animation: st-shine 1.35s linear infinite;
-  transition: width .28s cubic-bezier(.22, 1, .36, 1); }
-/* Installing: luminous brand-green pill with liquid glass sweep, breathing glow, and smooth eased spinner */
-.st-busy.st-installing {
-  border-color: color-mix(in srgb, var(--yf-brand) 72%, var(--yf-line-2)) !important;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--yf-brand) 48%, transparent), color-mix(in srgb, var(--yf-brand) 30%, transparent)) !important;
-  animation: st-inst-glow 2s ease-in-out infinite; }
-.st-busy.st-installing::before {
-  content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px;
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(108deg, transparent 18%, color-mix(in srgb, #fff 36%, var(--yf-brand)) 48%, transparent 78%);
+  transform: translateX(-115%); will-change: transform;
+  animation: st-sweep 1.5s cubic-bezier(.4, 0, .2, 1) infinite; }
+.st-lbl { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-variant-numeric: tabular-nums; }
+.st-spin {
+  flex: none; width: 13px; height: 13px; border-radius: 50%;
   border: 2px solid color-mix(in srgb, var(--yf-text) 20%, transparent);
   border-top-color: var(--yf-text); border-right-color: color-mix(in srgb, var(--yf-text) 65%, transparent);
-  border-radius: 50%; animation: st-spin .8s cubic-bezier(.55, .15, .45, .85) infinite; }
+  animation: st-spin .78s cubic-bezier(.55, .15, .45, .85) infinite; }
+/* Installing: full luminous emerald glass pill with soft breathing aura and silky aurora sweep */
+.st-busy.st-installing {
+  border-color: color-mix(in srgb, var(--yf-brand) 72%, var(--yf-line-2)) !important;
+  animation: st-inst-glow 2s ease-in-out infinite; }
+.st-busy.st-installing .st-fill {
+  transform: scaleX(1);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--yf-brand) 52%, transparent),
+    color-mix(in srgb, var(--yf-brand) 34%, transparent)); }
 .st-busy.st-installing::after {
-  width: 100%;
-  background: linear-gradient(110deg, transparent 15%, color-mix(in srgb, #fff 38%, var(--yf-brand)) 48%, transparent 82%);
-  transform: translateX(-120%); animation: st-sweep 1.45s cubic-bezier(.4, 0, .2, 1) infinite; }
-/* Completion pulse when an app just finished installing or updating */
-.st-done { animation: st-done-pop .9s cubic-bezier(.22, 1, .36, 1); }
-@keyframes st-busy-in { 0% { transform: scale(.94); } 100% { transform: scale(1); } }
+  background: linear-gradient(108deg, transparent 12%, color-mix(in srgb, #fff 44%, var(--yf-brand)) 48%, transparent 84%);
+  animation-duration: 1.35s; }
+/* Waiting for Android's install confirmation: gentle breathing ring */
+.st-confirm { animation: st-confirm-pulse 1.8s ease-in-out infinite; }
+/* Active card / update row highlight while downloading or installing */
+.yf-app.is-busy { border-color: color-mix(in srgb, var(--yf-brand) 42%, var(--yf-line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--yf-brand) 16%, transparent), var(--yf-shadow); }
+.st-up.is-busy { background: linear-gradient(90deg, color-mix(in srgb, var(--yf-brand) 6%, transparent), transparent); border-radius: 14px; margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+/* Completion pop + animated checkmark when an app just finished installing or updating */
+.st-done { animation: st-done-pop .95s cubic-bezier(.22, 1, .36, 1); }
+.st-check { width: 15px; height: 15px; flex: none; color: var(--yf-brand); animation: st-check-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; }
+.st-check path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: st-check-draw .45s cubic-bezier(.22, 1, .36, 1) .08s forwards; }
+@keyframes st-busy-in { 0% { transform: scale(.93); } 100% { transform: scale(1); } }
 @keyframes st-spin { to { transform: rotate(360deg); } }
-@keyframes st-sweep { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes st-sweep { 0% { transform: translateX(-115%); } 100% { transform: translateX(115%); } }
 @keyframes st-inst-glow {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-brand) 0%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent); }
-  50% { box-shadow: 0 0 18px 1px color-mix(in srgb, var(--yf-brand) 44%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 36%, transparent); }
+  50% { box-shadow: 0 0 20px 2px color-mix(in srgb, var(--yf-brand) 44%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 38%, transparent); }
+}
+@keyframes st-confirm-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-warn) 45%, transparent); }
+  60% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--yf-warn) 0%, transparent); }
 }
 @keyframes st-done-pop {
-  0% { transform: scale(.92); box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-brand) 65%, transparent); }
-  45% { transform: scale(1.04); box-shadow: 0 0 0 10px color-mix(in srgb, var(--yf-brand) 0%, transparent); }
+  0% { transform: scale(.92); box-shadow: 0 0 0 0 color-mix(in srgb, var(--yf-brand) 68%, transparent); }
+  45% { transform: scale(1.045); box-shadow: 0 0 0 11px color-mix(in srgb, var(--yf-brand) 0%, transparent); }
   100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
 }
+@keyframes st-check-pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes st-check-draw { to { stroke-dashoffset: 0; } }
 .st-shots { display: flex; gap: 12px; margin: 36px -24px 0; padding: 0 24px 8px; scroll-padding-inline: 24px; overflow-x: auto; scroll-snap-type: x mandatory; }
 .st-shots a { flex: none; scroll-snap-align: start; border-radius: 14px; overflow: hidden; border: 1px solid var(--yf-line); }
 .st-shots img { display: block; height: 240px; width: auto; transition: transform .6s var(--yf-ease); }
@@ -160,42 +180,55 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or
 body { --ptr-d: 0px; --ptr-p: 0; }
 /* The page sinks back, shrinks a little and goes out of focus */
 body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transform-origin: 50% 0; will-change: transform, filter;
-  transform: translateY(calc(var(--ptr-d) * .5)) scale(calc(1 - var(--ptr-p) * .04));
-  filter: blur(calc(var(--ptr-p) * 7px)) saturate(calc(1 - var(--ptr-p) * .4)); opacity: calc(1 - var(--ptr-p) * .3); }
-body:is(.ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transition: transform .65s var(--yf-ease), filter .55s, opacity .55s; }
-/* Frosted glass pill with a glow in the app colors behind the glass */
-.st-ptr { position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; justify-content: center; pointer-events: none; visibility: hidden; }
+  transform: translateY(calc(var(--ptr-d) * .48)) scale(calc(1 - var(--ptr-p) * .035));
+  filter: blur(calc(var(--ptr-p) * 6px)) saturate(calc(1 - var(--ptr-p) * .35)); opacity: calc(1 - var(--ptr-p) * .26); }
+body:is(.ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transition: transform .62s var(--yf-ease), filter .5s var(--yf-ease), opacity .5s; }
+/* Frosted glass pill with a luminous glow in the app colors behind the glass */
+.st-ptr { position: fixed; top: 0; left: 0; right: 0; z-index: 25; display: flex; justify-content: center; pointer-events: none; visibility: hidden; }
 body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .st-ptr { visibility: visible; }
-.st-ptr-pill { position: relative; display: grid; justify-items: center; gap: 9px; min-width: 210px; padding: 13px 22px 11px; border-radius: 28px;
-  background: color-mix(in srgb, var(--yf-surface) 50%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
-  border: 1px solid color-mix(in srgb, var(--yf-text) 12%, transparent); box-shadow: 0 14px 44px rgb(0 0 0 / .25);
-  transform: translateY(calc(var(--ptr-d) - 72px)) scale(calc(.82 + var(--ptr-p) * .18)); opacity: min(1, calc(var(--ptr-p) * 2.2)); }
-.st-ptr-pill::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; filter: blur(16px);
-  background: conic-gradient(from calc(var(--ptr-p) * 200deg + var(--ptr-a)), var(--glow)); opacity: calc(var(--ptr-p) * .5); }
-/* Dots: start on one point and spread into a row as you pull */
-.st-ptr-icons { position: relative; width: 100%; height: 30px; }
-.st-ptr-icons span { position: absolute; left: 50%; top: 12px; width: 12px; height: 12px; margin-left: -6px; z-index: var(--i);
-  transform: translateX(calc(var(--x) * var(--ptr-p))) scale(calc(.72 + var(--ptr-p) * .28)); }
-.st-ptr-icons i { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--yf-text); }
+.st-ptr-pill { position: relative; display: grid; justify-items: center; gap: 8px; min-width: 214px; padding: 12px 22px 11px; border-radius: 28px;
+  background: color-mix(in srgb, var(--yf-surface) 64%, transparent); -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
+  border: 1px solid color-mix(in srgb, var(--yf-text) 12%, transparent);
+  box-shadow: 0 14px 40px rgb(0 0 0 / .2), inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
+  transform: translateY(calc(var(--ptr-d) - 74px)) scale(calc(.84 + var(--ptr-p) * .16)); opacity: min(1, calc(var(--ptr-p) * 2.2)); }
+.st-ptr-pill::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; filter: blur(18px);
+  background: conic-gradient(from calc(var(--ptr-p) * 200deg + var(--ptr-a)), var(--glow)); opacity: calc(var(--ptr-p) * .42); transition: opacity .45s; }
+body.ptr-ready .st-ptr-pill { border-color: color-mix(in srgb, var(--yf-brand) 45%, var(--yf-line-2)); }
+/* Dots: start on one point and spread into a colorful row as you pull; morph into a result badge when done */
+.st-ptr-icons { position: relative; width: 100%; height: 28px; display: grid; place-items: center; }
+.st-ptr-icons span { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; z-index: var(--i);
+  transform: translateX(calc(var(--x) * var(--ptr-p))) scale(calc(.7 + var(--ptr-p) * .3)); transition: opacity .25s, transform .4s var(--yf-ease); }
+.st-ptr-icons i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--yf-text));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--yf-text)) 45%, transparent); }
+.st-ptr-badge { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; opacity: 0; transform: scale(.45);
+  background: color-mix(in srgb, var(--yf-brand) 18%, transparent); color: var(--yf-brand);
+  transition: opacity .3s var(--yf-ease), transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.st-ptr-badge svg { width: 15px; height: 15px; }
+.st-ptr-badge path { stroke-dasharray: 22; stroke-dashoffset: 22; }
+body.ptr-has-updates .st-ptr-badge { background: color-mix(in srgb, var(--yf-warn) 18%, transparent); color: var(--yf-warn); }
+body.ptr-result .st-ptr-icons span { opacity: 0; transform: translateX(0) scale(.35); }
+body.ptr-result .st-ptr-badge { opacity: 1; transform: scale(1); }
+body.ptr-result .st-ptr-badge path { animation: st-check-draw .45s cubic-bezier(.22, 1, .36, 1) .06s forwards; }
 .st-ptr-t { font-size: 12.5px; font-weight: 500; color: var(--yf-faint); white-space: nowrap; transition: color .2s; }
 body.ptr-ready .st-ptr-t, body.ptr-result .st-ptr-t { color: var(--yf-text); }
-body:is(.ptr-waiting, .ptr-result, .ptr-back) :is(.st-ptr-pill, .st-ptr-icons span) { transition: transform .6s var(--yf-ease), opacity .35s; }
-/* Armed: the dots hop once, one after the other */
-body.ptr-pull.ptr-ready .st-ptr-icons i { animation: st-hop .45s var(--yf-ease) calc(var(--i) * 45ms) both; }
-/* Checking: a wave runs through the dots, the glow turns */
-body.ptr-waiting .st-ptr-icons i { animation: st-hop 1s var(--yf-ease) calc(var(--i) * 120ms) infinite; }
+body:is(.ptr-waiting, .ptr-result, .ptr-back) :is(.st-ptr-pill, .st-ptr-icons span) { transition: transform .58s var(--yf-ease), opacity .35s, border-color .35s; }
+/* Armed: the dots hop once with spring bounce, one after the other */
+body.ptr-pull.ptr-ready .st-ptr-icons i { animation: st-hop .48s cubic-bezier(.34, 1.56, .64, 1) calc(var(--i) * 45ms) both; }
+/* Checking: a fluid sine wave runs through the dots, the glow turns */
+body.ptr-waiting .st-ptr-icons i { animation: st-hop .95s cubic-bezier(.45, 0, .55, 1) calc(var(--i) * 115ms) infinite; }
 body.ptr-waiting .st-ptr-pill::before { animation: st-glow 2.2s linear infinite; }
-/* Checking: an aura in the app colors turns behind the top edge (and the status bar in the app), fades out after */
-.st-ptr::before { content: ""; position: fixed; top: -80px; left: -25%; right: -25%; z-index: -1; height: calc(var(--st-top, 0px) + 260px);
-  background: conic-gradient(from var(--ptr-a) at 50% 0, var(--glow)); filter: blur(70px) saturate(1.4); opacity: 0; transition: opacity .9s var(--yf-ease);
-  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
-body.ptr-waiting .st-ptr::before { opacity: .5; animation: st-glow 4s linear infinite; }
-/* Result: the pill gives a small nod */
-body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
-@keyframes st-hop { 0%, 60%, 100% { transform: none; } 28% { transform: translateY(-10px); } }
+/* Ambient top aura ramps smoothly with pull progress and rotates gently while checking (seamless behind transparent status bar) */
+.st-ptr::before { content: ""; position: fixed; top: -70px; left: -20%; right: -20%; z-index: -1; height: calc(var(--st-top, 0px) + 230px);
+  background: conic-gradient(from var(--ptr-a) at 50% 0, var(--glow)); filter: blur(68px) saturate(1.3); opacity: 0; transition: opacity .6s var(--yf-ease);
+  -webkit-mask-image: linear-gradient(#000 35%, transparent); mask-image: linear-gradient(#000 35%, transparent); }
+body.ptr-pull .st-ptr::before { opacity: calc(var(--ptr-p) * .26); transition: none; }
+body.ptr-waiting .st-ptr::before { opacity: .42; animation: st-glow 3.8s linear infinite; }
+/* Result: the pill gives a tactile spring nod */
+body.ptr-result .st-ptr-pill { animation: st-nod .48s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes st-hop { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-9px) scale(1.12); } }
 @keyframes st-glow { to { --ptr-a: 360deg; } }
-@keyframes st-nod { 40% { scale: 1.05; } }
-@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy, .st-busy::before, .st-busy::after, .st-done { animation: none !important; transition: none !important; } }
+@keyframes st-nod { 40% { scale: 1.045; } }
+@media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy, .st-fill, .st-spin, .st-busy::after, .st-confirm, .st-done, .st-check, .st-check path { animation: none !important; transition: none !important; } }
 
 @media (max-width: 680px) {
   .st-hero { padding: 40px 0 28px; }
@@ -220,12 +253,14 @@ body.ptr-result .st-ptr-pill { animation: st-nod .5s var(--yf-ease); }
 .st-none { grid-column: 1 / -1; padding: 24px 0; }
 .st-h2-apps + .st-find { margin-top: 0; }
 
-/* Android app: the WebView runs behind the status bar, MainActivity sets --st-top to its height (0 on the web).
-   The page light shows through; a blurred strip keeps the status icons readable over scrolled content. */
+/* Android app: the WebView runs behind the transparent status bar, MainActivity sets --st-top to its height (0 on the web).
+   A softly feathered frosted veil keeps status icons readable over scrolled content without a hard edge line. */
 .yf-wrap { padding-top: var(--st-top, 0px); }
 .st-ptr { top: var(--st-top, 0px); }
-body::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20; height: var(--st-top, 0px); pointer-events: none;
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+body.is-app::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20; height: calc(var(--st-top, 0px) + 12px); pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--yf-bg) 74%, transparent) 0%, color-mix(in srgb, var(--yf-bg) 35%, transparent) 62%, transparent 100%);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent 100%); mask-image: linear-gradient(to bottom, #000 68%, transparent 100%); }
 
 /* Website: Windows apps below the Android list */
 .st-h2-win { margin-top: 64px; }

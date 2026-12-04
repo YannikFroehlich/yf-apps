@@ -102,6 +102,7 @@ object Installer {
                     }
                     if (!part.renameTo(apk)) throw java.io.IOException("APK nicht speicherbar")
                 }
+                report(pkg, 1f)
                 Notify.progress(app, pkg, name, null) // installing
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                     setAppPackageName(pkg)

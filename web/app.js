@@ -91,6 +91,17 @@
   const native = window.YFNative;
   // Read here, not only pushed by the app: an inset change before the page loaded would otherwise be lost
   if (native?.statusBar) document.documentElement.style.setProperty('--st-top', `${native.statusBar()}px`);
+  // Keep Android system bar icons & background in sync with the page's light/dark theme toggle
+  if (native?.setTheme) {
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    const syncTheme = () => {
+      const t = document.documentElement.dataset.theme;
+      native.setTheme(t === 'dark' || (t !== 'light' && mq.matches));
+    };
+    syncTheme();
+    new MutationObserver(syncTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    mq.addEventListener('change', syncTheme);
+  }
   const win = !native && window.chrome?.webview;
   const SELF = 'YannikFroehlich/YFAppCenter'; // the host: updates itself, the store never runs its installer
   let winInstalled = {}; // repo -> installed version, from YFAppCenter
@@ -197,14 +208,16 @@
     }
     const s = state(app);
     // Waiting for Android's confirmation: tappable, so a cancelled or hidden confirm screen can be opened again
-    if (busy[app.pkg] === 'confirm') return `<button class="${cls}" type="button" data-act="install" data-pkg="${esc(app.pkg)}">Bestätigen</button>`;
+    if (busy[app.pkg] === 'confirm') return `<button class="${cls} st-confirm" type="button" data-act="install" data-pkg="${esc(app.pkg)}">Bestätigen</button>`;
     if (s.key === 'busy') {
+      const p = typeof busy[app.pkg] === 'number' ? Math.max(0, Math.min(1, busy[app.pkg])) : 1;
       const installing = typeof busy[app.pkg] === 'number' && busy[app.pkg] >= 1;
-      return `<button class="${cls} st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-pkg="${esc(app.pkg)}" style="--p:${busy[app.pkg] === 'confirm' ? 1 : busy[app.pkg]}">${esc(s.text)}</button>`;
+      return `<button class="${cls} st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-pkg="${esc(app.pkg)}" style="--p:${p}"><span class="st-fill" aria-hidden="true"></span><span class="st-lbl">${installing ? '<span class="st-spin" aria-hidden="true"></span>' : ''}<span class="st-txt">${esc(s.text)}</span></span></button>`;
     }
     const act = s.key === 'ok' ? 'open' : s.key === 'conflict' ? 'uninstall-conflict' : 'install';
     const doneCls = justDone[app.pkg] && Date.now() - justDone[app.pkg] < 1800 ? ' st-done' : '';
-    return `<button class="${cls}${doneCls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${esc(s.action)}</button>`;
+    const check = doneCls ? '<svg class="st-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>' : '';
+    return `<button class="${cls}${doneCls}" type="button" data-act="${act}" data-pkg="${esc(app.pkg)}">${check}<span>${esc(s.action)}</span></button>`;
   }
 
   // ---------- views ----------
@@ -262,8 +275,10 @@
     const have = winInstalled[w.repo], p = winBusy[w.repo];
     const act = (a, text) => `<button class="yf-chip st-chip-act" type="button" data-act="win-${a}" data-repo="${esc(w.repo)}">${text}</button>`;
     if (p != null) {
-      const text = p === 'install' ? 'Installiert …' : `Lädt … ${Math.round(p * 100)} %`;
-      return { text, button: `<button class="yf-chip st-chip-act st-busy${p === 'install' ? ' st-installing' : ''}" type="button" disabled style="--p:${p === 'install' ? 1 : p}">${text}</button>` };
+      const installing = p === 'install';
+      const frac = installing ? 1 : Math.max(0, Math.min(1, Number(p) || 0));
+      const text = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+      return { text, button: `<button class="yf-chip st-chip-act st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-repo="${esc(w.repo)}" style="--p:${frac}"><span class="st-fill" aria-hidden="true"></span><span class="st-lbl">${installing ? '<span class="st-spin" aria-hidden="true"></span>' : ''}<span class="st-txt">${text}</span></span></button>` };
     }
     if (!r) return { text: 'Download auf der Website', button: `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>` };
     const error = winError[w.repo] ? `Fehlgeschlagen: ${winError[w.repo]}` : '';
@@ -362,7 +377,7 @@
     return `<section class="st-updates yf-rise" style="--i:4">
         <div class="st-updates-head"><h2>Updates <span class="yf-faint">${ups.length}</span></h2>
           ${all > 1 ? '<button class="yf-btn is-primary is-inline" type="button" data-act="update-all">Alle aktualisieren</button>' : ''}</div>
-        ${ups.map((a) => `<div class="st-up" style="--app: ${a.color}">
+        ${ups.map((a) => `<div class="st-up${busy[a.pkg] != null ? ' is-busy' : ''}" data-card-pkg="${esc(a.pkg)}" style="--app: ${a.color}">
           <a href="#/${esc(a.pkg)}"><img src="${esc(a.icon)}" alt=""></a>
           <a class="st-up-text" href="#/${esc(a.pkg)}"><b>${esc(a.name)}</b>
             <span class="yf-faint">${from(a) ? `${esc(from(a))} → ` : ''}${esc(a.latest.manifest.versionName)} · ${mb(a.latest.file.size)}</span></a>
@@ -420,7 +435,7 @@
   function card(app, i) {
     const s = native ? state(app) : null;
     const dot = s ? `<span class="yf-dot${s.key === 'update' ? ' is-warn' : s.key === 'new' ? ' st-off' : ''}"></span>` : '';
-    return `<article class="yf-app yf-rise" style="--i:${i + 5}; --app: ${app.color}">
+    return `<article class="yf-app yf-rise${busy[app.pkg] != null ? ' is-busy' : ''}" data-card-pkg="${esc(app.pkg)}" style="--i:${i + 5}; --app: ${app.color}">
         <img src="${esc(app.icon)}" alt="">
         <div><a class="yf-app-name" href="#/${esc(app.pkg)}">${esc(app.name)}</a><span class="yf-app-desc">${esc(app.summary)}</span></div>
         <span class="yf-app-go" aria-hidden="true">→</span>
@@ -688,35 +703,56 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
   ptr.setAttribute('role', 'status');
   const MAX = 140, PULL = 84, REST = 92; // px: furthest pull, trigger point, resting place while waiting
   const body = document.body;
-  let pull = null, waiting = 0, frame = 0, since = 0;
-  const label = (t) => { ptr.querySelector('.st-ptr-t').textContent = t; };
+  let pull = null, waiting = 0, clearBack = 0, frame = 0, since = 0;
+  const label = (t) => { const el = ptr.querySelector('.st-ptr-t'); if (el) el.textContent = t; };
   const setPull = (d) => {
     body.style.setProperty('--ptr-d', `${d}px`);
     body.style.setProperty('--ptr-p', Math.min(d / PULL, 1));
     const ready = d >= PULL;
     if (ready !== body.classList.contains('ptr-ready')) {
       body.classList.toggle('ptr-ready', ready);
-      if (body.classList.contains('ptr-pull')) label(ready ? 'Loslassen zum Aktualisieren' : 'Ziehen zum Aktualisieren');
+      if (body.classList.contains('ptr-pull')) {
+        if (ready) navigator.vibrate?.(8);
+        label(ready ? 'Loslassen zum Aktualisieren' : 'Ziehen zum Aktualisieren');
+      }
     }
   };
-  const phase = (cls) => { body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result'); body.classList.add(cls); };
-  // Four dots that spread from one point into a row as you pull and bounce in a wave while checking;
-  // the glow and the aura take the colors of up to five apps.
+  const phase = (cls) => {
+    clearTimeout(clearBack); clearBack = 0;
+    body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result');
+    if (cls) body.classList.add(cls);
+  };
+  const glideBack = () => {
+    phase('ptr-back');
+    setPull(0);
+    // Remove ptr-back after the glide-home transition so .yf-wrap drops will-change/filter cleanly
+    clearBack = setTimeout(() => {
+      if (!waiting && !pull) body.classList.remove('ptr-back', 'ptr-ready', 'ptr-has-updates');
+    }, 680);
+  };
+  // Four app-colored dots that spread from one point into a row as you pull, bounce in a wave while checking,
+  // and morph into a result checkmark badge on completion.
   function fill() {
     const list = (apps || []).filter((a) => a.pkg !== STORE_APP).slice(0, 5);
+    const dotColors = list.length ? list.map((a) => a.color) : ['#22c55e', '#29b6f6', '#ec4899', '#6366f1'];
     // --glow (color stops) on the container: the pill's glow and the aura at the top edge (store.css) both use it
-    ptr.style.setProperty('--glow', [...list, list[0] || { color: 'var(--yf-text)' }].map((a) => a.color).join(', '));
+    ptr.style.setProperty('--glow', [...list, list[0] || { color: 'var(--yf-brand)' }].map((a) => a.color).join(', '));
+    body.classList.remove('ptr-has-updates');
     ptr.innerHTML = `<div class="st-ptr-pill">
-        <div class="st-ptr-icons">${[0, 1, 2, 3].map((i) => `<span style="--x:${(i - 1.5) * 22}px; --i:${i}"><i></i></span>`).join('')}</div>
+        <div class="st-ptr-icons">
+          ${[0, 1, 2, 3].map((i) => `<span style="--x:${(i - 1.5) * 20}px; --i:${i}; --c:${esc(dotColors[i % dotColors.length])}"><i></i></span>`).join('')}
+          <div class="st-ptr-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></div>
+        </div>
         <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
   }
   function finish() {
     clearTimeout(waiting);
     waiting = 0;
     const n = pending(apps || []).length;
+    body.classList.toggle('ptr-has-updates', n > 0);
     label(n ? (n === 1 ? '1 Update verfügbar' : `${n} Updates verfügbar`) : 'Alles aktuell');
     phase('ptr-result');
-    setTimeout(() => { if (!waiting && !pull) { phase('ptr-back'); setPull(0); } }, 1100);
+    setTimeout(() => { if (!waiting && !pull) glideBack(); }, 1150);
   }
   if (native) {
     body.append(ptr);
@@ -749,9 +785,26 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
         since = performance.now();
         waiting = setTimeout(finish, 15000);
         native.check();
-      } else { phase('ptr-back'); setPull(0); }
+      } else glideBack();
       pull = null;
     });
+  }
+
+  function patchBusyButton(b, frac, installing, txt) {
+    b.style.setProperty('--p', String(frac));
+    b.classList.toggle('st-installing', installing);
+    const lbl = b.querySelector('.st-lbl');
+    if (lbl) {
+      let spin = lbl.querySelector('.st-spin');
+      if (installing && !spin) {
+        spin = document.createElement('span');
+        spin.className = 'st-spin';
+        spin.setAttribute('aria-hidden', 'true');
+        lbl.prepend(spin);
+      } else if (!installing && spin) spin.remove();
+      const t = lbl.querySelector('.st-txt');
+      if (t) t.textContent = txt; else lbl.textContent = txt;
+    } else b.textContent = txt;
   }
 
   window.yfStore = {
@@ -770,18 +823,17 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
         return;
       }
       busy[pkg] = fraction;
-      // Update existing progress buttons in place so CSS @property --p transitions and animations never reset!
+      // Update existing progress buttons in place so GPU scaleX fill and shimmer animations never reset!
       if (typeof fraction === 'number' && typeof prev === 'number') {
-        const btns = document.querySelectorAll(`[data-busy-pkg="${CSS.escape(pkg)}"]`);
+        const escPkg = CSS.escape(pkg);
+        const btns = document.querySelectorAll(`[data-busy-pkg="${escPkg}"]`);
         if (btns.length) {
+          const frac = Math.max(0, Math.min(1, fraction));
           const installing = fraction >= 1;
-          const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(fraction * 100)} %`;
-          for (const b of btns) {
-            b.style.setProperty('--p', String(fraction));
-            b.textContent = txt;
-            b.classList.toggle('st-installing', installing);
-          }
-          for (const s of document.querySelectorAll(`[data-state-pkg="${CSS.escape(pkg)}"]`)) s.textContent = txt;
+          const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+          for (const b of btns) patchBusyButton(b, frac, installing, txt);
+          for (const s of document.querySelectorAll(`[data-state-pkg="${escPkg}"]`)) s.textContent = txt;
+          for (const c of document.querySelectorAll(`[data-card-pkg="${escPkg}"]`)) c.classList.add('is-busy');
           return;
         }
       }
@@ -793,8 +845,19 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
     win.addEventListener('message', ({ data: m }) => {
       if (m.installed) winInstalled = m.installed;
       if (m.repo) {
+        const prev = winBusy[m.repo];
         if (m.progress == null) delete winBusy[m.repo]; else winBusy[m.repo] = m.progress;
         if (m.error) winError[m.repo] = m.error;
+        if (m.progress != null && prev != null && !m.error) {
+          const btns = document.querySelectorAll(`[data-busy-repo="${CSS.escape(m.repo)}"]`);
+          if (btns.length) {
+            const installing = m.progress === 'install';
+            const frac = installing ? 1 : Math.max(0, Math.min(1, Number(m.progress) || 0));
+            const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+            for (const b of btns) patchBusyButton(b, frac, installing, txt);
+            return;
+          }
+        }
       }
       render();
     });

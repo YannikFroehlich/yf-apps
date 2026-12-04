@@ -7,6 +7,8 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +17,7 @@ import android.view.View
 import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsResult
 import android.webkit.WebResourceRequest
@@ -30,7 +33,10 @@ import kotlin.concurrent.thread
 
 /** Shows the store UI (../web, the same files as apps.yfserver.de) and gives it window.YFNative. */
 class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
     private lateinit var web: WebView
+    /** Explicit theme chosen in the web UI (null = follow system dark mode). */
+    private var webDark: Boolean? = null
     /** Waiting for the "install unknown apps" setting: package and version (null = newest). */
     private var pendingInstall: Pair<String, Long?>? = null
     /** Going back to an older version: waiting for the uninstall of the newer one. */
@@ -46,8 +52,25 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         requestWindowFeature(Window.FEATURE_NO_TITLE) // the page has its own header
-        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val background = if (dark) 0xFF0A0A0B.toInt() else 0xFFFAFAF9.toInt()
+        // True edge-to-edge on Android 10–14 too (Android 15+ enforces it; on Android 13 / Tab S7+
+        // Theme.DeviceDefault otherwise paints a solid blue status bar above the WebView).
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+        } else @Suppress("DEPRECATION") {
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+        }
+        val dark = isSystemDark()
+        val background = bgColor(dark)
         web = WebView(this).apply {
             setBackgroundColor(background)
             settings.javaScriptEnabled = true
@@ -62,11 +85,11 @@ class MainActivity : Activity() {
         }
         // Edge to edge: the page (with its colored light at the top) runs behind the status bar and keeps its content
         // clear of it via --st-top (store.css, blurred strip under the status icons); the other bars get padding.
-        val root = FrameLayout(this).apply { setBackgroundColor(background); addView(web) }
+        root = FrameLayout(this).apply { setBackgroundColor(background); addView(web) }
         root.setOnApplyWindowInsetsListener { v, insets ->
             val top: Int
             if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
                 v.setPadding(bars.left, 0, bars.right, bars.bottom)
                 top = bars.top
             } else @Suppress("DEPRECATION") {
@@ -78,12 +101,7 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(root)
-        if (Build.VERSION.SDK_INT >= 30) {
-            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
-        } else if (!dark) @Suppress("DEPRECATION") {
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        }
+        applySystemBars(dark)
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -113,6 +131,35 @@ class MainActivity : Activity() {
             else Prefs.hold(this, pkg, null) // kept the app: automatic updates stay on
         }
         js("window.yfStore && yfStore.refresh()")
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applySystemBars(webDark ?: isSystemDark(newConfig))
+    }
+
+    private fun isSystemDark(cfg: Configuration = resources.configuration) =
+        cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    private fun bgColor(dark: Boolean) = if (dark) 0xFF0A0A0B.toInt() else 0xFFFAFAF9.toInt()
+
+    private fun applySystemBars(dark: Boolean) {
+        val bg = bgColor(dark)
+        window.setBackgroundDrawable(ColorDrawable(bg))
+        if (::root.isInitialized) root.setBackgroundColor(bg)
+        if (::web.isInitialized) web.setBackgroundColor(bg)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 30) {
+            val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.decorView.windowInsetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        } else @Suppress("DEPRECATION") {
+            val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = if (dark) window.decorView.systemUiVisibility and flags.inv()
+                else window.decorView.systemUiVisibility or flags
+        }
     }
 
     @Deprecated("Android 12 and older")
@@ -230,6 +277,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun held() = Prefs.heldJson(ctx)
         @JavascriptInterface fun history() = History.json(ctx)
         @JavascriptInterface fun statusBar() = statusBar
+        @JavascriptInterface fun setTheme(dark: Boolean) = runOnUiThread {
+            webDark = dark
+            applySystemBars(dark)
+        }
         @JavascriptInterface fun open(pkg: String) = runOnUiThread {
             packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
         }
