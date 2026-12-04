@@ -169,7 +169,9 @@
       failed = true;
     }
     if (!native) {
-      windows = await fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      // One more try after a moment: in YFAppCenter's WebView2 this request sometimes failed once as a CORS error
+      const get = () => fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+      windows = await get().catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(get)).catch(() => ({}));
       winLoaded = true;
     }
     render();
