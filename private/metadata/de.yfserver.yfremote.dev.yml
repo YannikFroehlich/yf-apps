@@ -1,0 +1,17 @@
+Categories:
+  - System
+License: Proprietary
+AuthorName: Yannik Fröhlich
+WebSite: https://yfserver.de/projects/yfremote/
+SourceCode: https://github.com/YannikFroehlich/YFRemote.Server
+IssueTracker: https://github.com/YannikFroehlich/YFRemote.Server/issues
+Name: YFRemote Dev
+Summary: "Develop-Vorabversion von YFRemote – parallel zur stabilen App installierbar"
+Description: |-
+  Vorabversion (Branch develop) von YFRemote mit den neuesten Änderungen vor dem regulären Release.
+  Wird unter eigener Paket-ID (de.yfserver.yfremote.dev) parallel zur stabilen YFRemote-App installiert
+  und automatisch bei jedem Update auf develop aktualisiert.
+
+  Fernzugriff und Fernbedienung für die eigenen Geräte: Windows- und Linux-PCs mit YFRemote.Server
+  sowie andere Android-Geräte. Bildschirm, Dateien, Zwischenablage, Benachrichtigungen, Mediensteuerung
+  und virtueller Controller.

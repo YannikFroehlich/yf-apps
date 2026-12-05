@@ -21,6 +21,7 @@
 // with {installed: {repo: version}} and {repo, progress: 0..1 | 'install' | null, error?}.
 (() => {
   const REPO = 'https://repo.yfserver.de/repo';
+  const PRIVATE_REPO = 'https://repo.yfserver.de/private/repo';
   const STORE_APP = 'de.yfserver.apps';
   // Windows apps (they update themselves via Velopack; needs = SupportedOSPlatformVersion of the app). Version, size and installer come from repo/windows.json, written
   // by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>. shots: [full image, thumbnail, caption];
@@ -48,16 +49,26 @@
         'Drei Stile für dieselbe Oberfläche: Standard, Futuristisch, Minimalistisch',
         'Android-App: das Handy selbst fernsteuern lassen, Bluetooth-Controller, Verbindungsmenü',
       ])] },
+    { id: 'yfremote-dev', repo: 'YannikFroehlich/YFRemote.Server', catalogKey: 'private:YannikFroehlich/YFRemote.Server', private: true,
+      name: 'YFRemote Dev', icon: 'icons/win-yfremote.png', color: '#6366f1',
+      summary: 'Develop-Vorabversion des Windows-Servers – parallel zur stabilen Version installierbar.',
+      link: 'https://github.com/YannikFroehlich/YFRemote.Server/releases/tag/develop', needs: 'Windows 10 (1809) oder 11',
+      description: 'Vorabversion (Branch develop) von YFRemote für Windows mit den neuesten Änderungen vor dem regulären Release. Installiert sich unter eigener ID (YFRemoteDev) parallel zur stabilen YFRemote-Version.' },
     { id: 'yftimetracker', repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
       summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)' },
     { id: 'yfappcenter', repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
       summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11' },
   ];
   let windows = {};
+  let privateWindows = {};
+  const winKey = (w) => w.catalogKey || w.repo;
+  const winRelease = (w) => (w.private ? privateWindows[w.repo] : windows[w.repo]);
+  const visibleWindows = () => WINDOWS.filter((w) => !w.private || privateWindows[w.repo]);
   let downloads = {};   // {pkg: {versionCode: n}} from repo.yfserver.de/stats.json (counted by the worker)
   // App colors as on yfserver.de; unknown apps get the neutral text color
   const COLORS = {
     'de.yfserver.yfremote': '#6366f1',
+    'de.yfserver.yfremote.dev': '#6366f1',
     'io.github.yannikfroehlich.frontlineforge': '#ef4444',
     'de.yfserver.paint': '#ec4899',
     'de.yfserver.notes': '#29b6f6',
@@ -111,6 +122,62 @@
   const view = document.getElementById('view');
   const root = document.documentElement;
   document.body.classList.toggle('is-app', !!native);
+  document.body.classList.toggle('is-win', !!win);
+
+  // Web login for the private/develop repo (Android app uses native.account/login/logout instead)
+  const WEB_AUTH_KEY = 'yfstore.private';
+  let webAuth = (() => { try { return JSON.parse(localStorage.getItem(WEB_AUTH_KEY) || 'null'); } catch { return null; } })();
+  let webLoginError = null;
+  const privateBlobs = new Map(); // url -> objectURL for private icons/screenshots in web mode
+
+  function webAccount() {
+    return { user: webAuth?.user || null, loggedIn: !!webAuth?.token, error: webLoginError };
+  }
+  function currentAccount() {
+    return native ? JSON.parse(native.account()) : webAccount();
+  }
+  async function webBlobUrl(url) {
+    if (!webAuth?.token || !url.startsWith(`${PRIVATE_REPO}/`)) return url;
+    if (privateBlobs.has(url)) return privateBlobs.get(url);
+    try {
+      const r = await fetch(url, { headers: { Authorization: `Basic ${webAuth.token}` } });
+      if (!r.ok) return url;
+      const obj = URL.createObjectURL(await r.blob());
+      privateBlobs.set(url, obj);
+      return obj;
+    } catch { return url; }
+  }
+  async function downloadPrivateWeb(url, fileName, btn) {
+    if (!webAuth?.token) return;
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = 'Lädt …';
+    try {
+      const r = await fetch(url, { headers: { Authorization: `Basic ${webAuth.token}` } });
+      if (r.status === 401) {
+        webLoginError = 'Anmeldung abgelaufen – bitte erneut anmelden.';
+        webAuth = null;
+        localStorage.removeItem(WEB_AUTH_KEY);
+        render();
+        return;
+      }
+      if (!r.ok) throw new Error(r.status);
+      const blob = await r.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch {
+      alert('Download fehlgeschlagen.');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  }
+  const repoChip = (app) => (app.repo === 'private' ? `<span class="yf-chip">${app.pkg.endsWith('.dev') ? 'develop' : 'privat'}</span>` : '');
 
   let apps = null;      // null = loading, [] = empty
   let failed = false;
@@ -173,7 +240,27 @@
         if (!res.ok) throw new Error(res.status);
         // Changelogs are optional: the store works without them
         const notes = await fetch(`${REPO}/changelogs.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-        apps = toApps([{ id: 'public', base: REPO, index: await res.json(), notes }]);
+        const repos = [{ id: 'public', base: REPO, index: await res.json(), notes }];
+        if (webAuth?.token) {
+          const auth = { Authorization: `Basic ${webAuth.token}` };
+          const pres = await fetch(`${PRIVATE_REPO}/index-v2.json`, { cache: 'no-cache', headers: auth });
+          if (pres.status === 401) {
+            webLoginError = 'Benutzername oder Passwort stimmt nicht.';
+            webAuth = null;
+            localStorage.removeItem(WEB_AUTH_KEY);
+          } else if (pres.ok) {
+            webLoginError = null;
+            const pnotes = await fetch(`${PRIVATE_REPO}/changelogs.json`, { cache: 'no-cache', headers: auth })
+              .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+            repos.push({ id: 'private', base: PRIVATE_REPO, index: await pres.json(), notes: pnotes });
+          }
+        }
+        apps = toApps(repos);
+        if (webAuth?.token) {
+          await Promise.all(apps.filter((a) => a.repo === 'private').map(async (a) => {
+            if (a.icon.startsWith(`${PRIVATE_REPO}/`)) a.icon = await webBlobUrl(a.icon);
+          }));
+        }
       }
     } catch (e) {
       console.error(e);
@@ -183,7 +270,22 @@
       // One more try after a moment: in YFAppCenter's WebView2 this request sometimes failed once as a CORS error
       const get = () => fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
       windows = await get().catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(get)).catch(() => ({}));
+      if (webAuth?.token) {
+        privateWindows = await fetch(`${PRIVATE_REPO}/windows.json`, { cache: 'no-cache', headers: { Authorization: `Basic ${webAuth.token}` } })
+          .then((r) => {
+            if (r.status === 401) {
+              webLoginError = 'Benutzername oder Passwort stimmt nicht.';
+              webAuth = null;
+              localStorage.removeItem(WEB_AUTH_KEY);
+              return {};
+            }
+            return r.ok ? r.json() : {};
+          }).catch(() => ({}));
+      } else {
+        privateWindows = {};
+      }
       winLoaded = true;
+      if (win) win.postMessage({ act: 'hello', auth: webAuth?.token || null });
     }
     render();
   }
@@ -204,6 +306,10 @@
 
   function actionButton(app, cls) {
     if (!native) {
+      if (app.repo === 'private') {
+        const fileName = `${app.pkg}_${app.latest.manifest.versionName}.apk`;
+        return `<button class="${cls}" type="button" data-act="web-download" data-url="${esc(app.base + app.latest.file.name)}" data-name="${esc(fileName)}">APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></button>`;
+      }
       return `<a class="${cls}" href="${esc(app.base + app.latest.file.name)}" download>APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></a>`;
     }
     const s = state(app);
@@ -254,34 +360,46 @@
     if (!winLoaded) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>`;
     if (!Object.keys(windows).length) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1>
       <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
-    const ups = WINDOWS.filter((w) => w.repo !== SELF && winInstalled[w.repo] && windows[w.repo] && newer(windows[w.repo].version, winInstalled[w.repo])).length;
+    const list = visibleWindows();
+    const ups = list.filter((w) => {
+      const k = winKey(w), r = winRelease(w);
+      return w.repo !== SELF && winInstalled[k] && r && newer(r.version, winInstalled[k]);
+    }).length;
     return `<section class="st-hero">
-        <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? '1 Update verfügbar' : `${ups} Updates verfügbar`}` : `<span class="yf-dot"></span>${WINDOWS.length} Programme`}</p>
+        <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? '1 Update verfügbar' : `${ups} Updates verfügbar`}` : `<span class="yf-dot"></span>${list.length} Programme`}</p>
         <h1 class="yf-rise" style="--i:2">Programme.</h1>
         <p class="yf-sub yf-rise" style="--i:3">Mit einem Klick installieren, danach aktualisieren sie sich selbst.</p>
       </section>
       ${windowsList()}`;
   }
 
-  // Version strings like 2.74.2 or 1.7.0+abc: true when a is newer than b
+  // Version strings like 2.74.2 or 2.74.2-dev.123: true when a is newer than b
   const newer = (a, b) => {
-    const x = String(a).split(/[.+-]/).map(Number), y = String(b).split(/[.+-]/).map(Number);
-    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-    return false;
+    const split = (s) => {
+      const [core, pre = ''] = String(s).split('-');
+      const nums = core.split('.').map(Number);
+      const dev = Number((pre.match(/\d+/) || [0])[0]);
+      return { nums, pre, dev };
+    };
+    const x = split(a), y = split(b);
+    for (let i = 0; i < 3; i++) if ((x.nums[i] || 0) !== (y.nums[i] || 0)) return (x.nums[i] || 0) > (y.nums[i] || 0);
+    if (x.pre && y.pre) return x.dev > y.dev;
+    return !x.pre && !!y.pre;
   };
 
   // State text and button of a Windows app inside YFAppCenter
   function winState(w, r) {
-    const have = winInstalled[w.repo], p = winBusy[w.repo];
-    const act = (a, text) => `<button class="yf-chip st-chip-act" type="button" data-act="win-${a}" data-repo="${esc(w.repo)}">${text}</button>`;
+    const k = winKey(w);
+    const have = winInstalled[k], p = winBusy[k];
+    const act = (a, text) => `<button class="yf-chip st-chip-act" type="button" data-act="win-${a}" data-repo="${esc(k)}">${text}</button>`;
     if (p != null) {
       const installing = p === 'install';
       const frac = installing ? 1 : Math.max(0, Math.min(1, Number(p) || 0));
       const text = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
-      return { text, button: `<button class="yf-chip st-chip-act st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-repo="${esc(w.repo)}" style="--p:${frac}"><span class="st-fill" aria-hidden="true"></span><span class="st-lbl">${installing ? '<span class="st-spin" aria-hidden="true"></span>' : ''}<span class="st-txt">${text}</span></span></button>` };
+      return { text, button: `<button class="yf-chip st-chip-act st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-repo="${esc(k)}" style="--p:${frac}"><span class="st-fill" aria-hidden="true"></span><span class="st-lbl">${installing ? '<span class="st-spin" aria-hidden="true"></span>' : ''}<span class="st-txt">${text}</span></span></button>` };
     }
     if (!r) return { text: 'Download auf der Website', button: `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>` };
-    const error = winError[w.repo] ? `Fehlgeschlagen: ${winError[w.repo]}` : '';
+    const error = winError[k] ? `Fehlgeschlagen: ${winError[k]}` : '';
     if (w.repo === SELF) return { text: have ? `Installiert · ${have}` : 'Läuft gerade', button: '' };
     if (!have) return { text: error || 'Nicht installiert', button: act('install', 'Installieren') };
     if (newer(r.version, have)) return { text: error || `Update auf ${r.version}`, button: act('install', 'Aktualisieren'), update: true };
@@ -290,20 +408,21 @@
 
   // Website: the Windows apps with the newest installer from windows.json. In YFAppCenter: install, update, open.
   function windowsList() {
-    const cards = WINDOWS.map((w, i) => {
-      const r = w.repo && windows[w.repo];
+    const cards = visibleWindows().map((w) => {
+      const k = winKey(w);
+      const r = winRelease(w);
       const s = win ? winState(w, r) : null;
       const button = s ? s.button : r
         ? `<a class="yf-chip st-chip-act" href="${esc(r.url)}">Installer <span class="yf-faint">${mb(r.size)}</span></a>`
         : `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>`;
-      const dot = s ? `<span class="yf-dot${s.update ? ' is-warn' : winInstalled[w.repo] ? '' : ' st-off'}"></span>` : '';
+      const dot = s ? `<span class="yf-dot${s.update ? ' is-warn' : winInstalled[k] ? '' : ' st-off'}"></span>` : '';
       return `<article class="yf-app" style="--app: ${w.color}">
           <img src="${esc(w.icon)}" alt="">
           <div><a class="yf-app-name" href="#/win/${esc(w.id)}">${esc(w.name)}</a><span class="yf-app-desc">${esc(w.summary)}</span></div>
           <span class="yf-app-go" aria-hidden="true">→</span>
           <div class="yf-app-foot">
             <span class="yf-app-state">${dot}${s ? esc(s.text) : r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : 'Download auf der Website'}</span>
-            <span class="yf-spacer"></span>${button}
+            <span class="yf-spacer"></span>${w.private ? '<span class="yf-chip">develop</span>' : ''}${button}
           </div>
         </article>`;
     }).join('');
@@ -315,7 +434,7 @@
 
   // Detail page of a Windows app: like detail() for Android, with screenshots, facts and the install button
   function winDetail(w) {
-    const r = windows[w.repo];
+    const r = winRelease(w);
     const s = win ? winState(w, r) : null;
     const main = s ? s.button.replace('yf-chip st-chip-act', 'yf-btn is-primary is-inline')
       : r ? `<a class="yf-btn is-primary is-inline" href="${esc(r.url)}">Installer herunterladen <span class="yf-faint">${mb(r.size)}</span></a>` : '';
@@ -334,7 +453,7 @@
         <img src="${esc(w.icon)}" alt="">
         <div><h1>${esc(w.name)}</h1><p class="yf-sub">${esc(w.summary)}</p></div>
       </section>
-      <div class="st-actions yf-rise" style="--i:3">${main}<span class="yf-chip">Windows</span></div>
+      <div class="st-actions yf-rise" style="--i:3">${main}<span class="yf-chip">Windows</span>${w.private ? '<span class="yf-chip">develop</span>' : ''}</div>
       ${shots ? `<div class="st-shots yf-rise" style="--i:4">${shots}</div>` : ''}
       <div class="st-body">
         <article class="yf-prose st-desc yf-rise" style="--i:4"><p>${linkify(w.description || w.summary)}</p>
@@ -392,13 +511,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 
   function loginPanel() {
-    const acc = JSON.parse(native.account());
-    return popHead('Private Apps') + (acc.loggedIn
-      ? `<p class="st-line">Angemeldet als <b>${esc(acc.user)}</b>. Private Apps erscheinen oben mit „privat“.
+    const acc = currentAccount();
+    return popHead('Private & Develop-Apps') + (acc.loggedIn
+      ? `<p class="st-line">Angemeldet als <b>${esc(acc.user)}</b>. Private &amp; Develop-Apps erscheinen in der Übersicht.
           <button class="yf-link st-retry" type="button" data-act="logout">Abmelden</button></p>
          ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}`
       : `<form class="st-login" data-form="login" autocomplete="on">
-          <p class="yf-sub">Für die privaten Apps mit Benutzer und Passwort des privaten Repos anmelden.</p>
+          <p class="yf-sub">Mit Benutzer und Passwort des privaten Repos anmelden, um Develop- und private Apps zu sehen.</p>
+          ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}
           <div class="yf-field"><label for="st-user">Benutzer</label><input id="st-user" name="user" autocomplete="username" autocapitalize="none" placeholder=" " required></div>
           <div class="yf-field"><label for="st-pass">Passwort</label><input id="st-pass" name="pass" type="password" autocomplete="current-password" placeholder=" " required></div>
           <button class="yf-btn is-primary" type="submit">Anmelden</button>
@@ -442,7 +562,7 @@
         <div class="yf-app-foot">
           <span class="yf-app-state">${dot}<span data-state-pkg="${esc(app.pkg)}">${esc(s ? s.text : app.latest.manifest.versionName)}</span></span>
           <span class="yf-spacer"></span>
-          ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
+          ${repoChip(app)}
           ${native && s.action && s.key !== 'ok' ? actionButton(app, 'yf-chip st-chip-act') : `<span class="yf-hide-sm">${mb(app.latest.file.size)}</span>`}
         </div>
       </article>`;
@@ -470,7 +590,12 @@
     const code = ver.manifest.versionCode, have = native ? installed[app.pkg] : null;
     const notes = ver.notes;
     let act = '';
-    if (!native) act = `<a class="yf-chip st-chip-act" href="${esc(app.base + ver.file.name)}" download>APK</a>`;
+    if (!native) {
+      if (app.repo === 'private') {
+        const fileName = `${app.pkg}_${ver.manifest.versionName}.apk`;
+        act = `<button class="yf-chip st-chip-act" type="button" data-act="web-download" data-url="${esc(app.base + ver.file.name)}" data-name="${esc(fileName)}">APK</button>`;
+      } else act = `<a class="yf-chip st-chip-act" href="${esc(app.base + ver.file.name)}" download>APK</a>`;
+    }
     else if (have === code) act = '<span class="yf-chip">installiert</span>';
     else if (i > 0 && app.pkg !== STORE_APP && typeof native.installVersion === 'function' && busy[app.pkg] == null) {
       act = `<button class="yf-chip st-chip-act" type="button" data-act="install-version" data-pkg="${esc(app.pkg)}" data-code="${code}" data-name="${esc(ver.manifest.versionName)}">Diese installieren</button>`;
@@ -532,13 +657,24 @@
 
   function render() {
     const pkg = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
-    const w = pkg.startsWith('win/') && WINDOWS.find((x) => `win/${x.id}` === pkg);
+    const w = pkg.startsWith('win/') && visibleWindows().find((x) => `win/${x.id}` === pkg);
     const app = !w && pkg && apps?.find((a) => a.pkg === pkg);
     // Typing in the search re-renders the list: keep the focus and cursor in the new input
     const typing = document.activeElement?.matches?.('[data-search]') ? document.activeElement.selectionStart : null;
     view.innerHTML = w ? winDetail(w) : app ? detail(app) : overview();
     const search = typing != null && view.querySelector('[data-search]');
     if (search) { search.focus(); search.setSelectionRange(typing, typing); }
+    document.querySelector('[data-pop="login"]')?.classList.toggle('is-on', !!currentAccount().loggedIn);
+    if (!native && app?.repo === 'private' && webAuth?.token) {
+      view.querySelectorAll('.st-shots a').forEach(async (a) => {
+        const raw = a.getAttribute('href');
+        if (!raw?.startsWith(`${PRIVATE_REPO}/`)) return;
+        const blobUrl = await webBlobUrl(raw);
+        a.href = blobUrl;
+        const img = a.querySelector('img');
+        if (img) img.src = blobUrl;
+      });
+    }
     renderPop();
     document.title = app || w ? `${(app || w).name} · YFAppstore` : 'YFAppstore';
     glow(app || w ? (app || w).color : null);
@@ -624,7 +760,7 @@
   }
 
   function openPop(kind) {
-    if (!native || pop.open || shown) return;
+    if ((kind !== 'login' && !native) || pop.open || shown) return;
     popKind = kind;
     popHtml = '';
     popShown = true;
@@ -653,7 +789,7 @@
     if (act === 'retry') { apps = null; render(); load(); }
     else if (act === 'win-install' || act === 'win-open') {
       delete winError[b.dataset.repo];
-      win?.postMessage({ act: act.slice(4), repo: b.dataset.repo });
+      win?.postMessage({ act: act.slice(4), repo: b.dataset.repo, auth: webAuth?.token || null });
     } else if (act === 'install') native?.install(pkg);
     else if (act === 'open') native?.open(pkg);
     else if (act === 'uninstall') {
@@ -671,14 +807,32 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       if (confirm(msg)) native.installVersion(pkg, b.dataset.code);
     } else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
     else if (act === 'category') { category = b.dataset.cat; render(); }
-    else if (act === 'logout') native?.logout();
+    else if (act === 'web-download') downloadPrivateWeb(b.dataset.url, b.dataset.name, b);
+    else if (act === 'logout') {
+      if (native) native.logout();
+      else {
+        webAuth = null;
+        webLoginError = null;
+        localStorage.removeItem(WEB_AUTH_KEY);
+        for (const u of privateBlobs.values()) URL.revokeObjectURL(u);
+        privateBlobs.clear();
+        load();
+      }
+    }
     else if (act === 'close-pop' && popShown) history.back();
   };
   const onSubmit = (e) => {
     if (e.target.dataset.form !== 'login') return;
     e.preventDefault();
     const f = new FormData(e.target);
-    native?.login(String(f.get('user')), String(f.get('pass')));
+    const user = String(f.get('user')).trim(), pass = String(f.get('pass'));
+    if (native) native.login(user, pass);
+    else {
+      webAuth = { user, token: btoa(`${user}:${pass}`) };
+      webLoginError = null;
+      localStorage.setItem(WEB_AUTH_KEY, JSON.stringify(webAuth));
+      load();
+    }
     e.target.reset();
   };
   view.addEventListener('input', (e) => { if (e.target.matches('[data-search]')) { query = e.target.value; render(); } });
@@ -861,7 +1015,7 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       }
       render();
     });
-    win.postMessage({ act: 'hello' });
+    win.postMessage({ act: 'hello', auth: webAuth?.token || null });
   }
 
   render();

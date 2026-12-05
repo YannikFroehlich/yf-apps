@@ -49,13 +49,18 @@ for target in public private; do
   # Newest release APK of every app; a version already in the bucket is skipped.
   rm -rf dl && mkdir dl
   new=()
-  while read -r t repo pattern; do
+  while read -r t repo pattern release_tag; do
     [ "$t" = "$target" ] || continue
     d="dl/${repo#*/}"
     # This repo's own release (the store app) is read with the workflow token, the others with APPS_READ_TOKEN.
     [ "$repo" = "${GITHUB_REPOSITORY:-}" ] && token=$OWN_TOKEN || token=$GH_TOKEN
-    GH_TOKEN=$token gh release download -R "$repo" -p "$pattern" -D "$d" || { echo "::warning::$repo: no release with $pattern"; continue; }
-    tag=$(GH_TOKEN=$token gh release view -R "$repo" --json tagName -q .tagName)
+    if [ -n "${release_tag:-}" ]; then
+      GH_TOKEN=$token gh release download "$release_tag" -R "$repo" -p "$pattern" -D "$d" || { echo "::warning::$repo ($release_tag): no release with $pattern"; continue; }
+      tag=$release_tag
+    else
+      GH_TOKEN=$token gh release download -R "$repo" -p "$pattern" -D "$d" || { echo "::warning::$repo: no release with $pattern"; continue; }
+      tag=$(GH_TOKEN=$token gh release view -R "$repo" --json tagName -q .tagName)
+    fi
     for apk in "$d"/*.apk; do
       badging=$("$aapt2" dump badging "$apk" | head -1)
       pkg=$(sed -E "s/^package: name='([^']+)'.*/\1/" <<<"$badging")
@@ -129,23 +134,33 @@ PY
   echo "$target: published $(find "$target/repo" -maxdepth 1 -name '*.apk' | wc -l) APKs"
 done
 
-# Windows catalog for the web store: newest installer of every app in windows.tsv as repo/windows.json in the public
-# bucket ({repo: {version, date, name, size, url, sha256, key}}). sha256 is GitHub's digest of the asset, key the uninstall
-# registry key; YFAppCenter checks both before it runs an installer. Every run, cheap; a failing app is left out, never fatal.
-{
-  echo '{'
-  first=1
-  while read -r repo pattern key; do
-    entry=$(GH_TOKEN=${OWN_TOKEN:-$GH_TOKEN} gh release view -R "$repo" --json tagName,publishedAt,assets \
-      --jq "{version: (.tagName | ltrimstr(\"v\")), date: .publishedAt, asset: ([.assets[] | select(.name | test(\"$pattern\"))][0])}
-            | select(.asset) | {version, date, name: .asset.name, size: .asset.size, url: .asset.url,
-                               sha256: (.asset.digest // \"\" | ltrimstr(\"sha256:\")), key: \"$key\"}" 2>/dev/null) || continue
-    [ -n "$entry" ] || { echo "::warning::windows: $repo has no asset matching $pattern" >&2; continue; }
-    [ $first = 1 ] || echo ','
-    first=0
-    printf '"%s": %s\n' "$repo" "$entry"
-  done < <(grep -v '^\s*#' windows.tsv | grep .)
-  echo '}'
-} > windows.json
-python3 -m json.tool windows.json > /dev/null && s3 cp windows.json "s3://yf-apps/repo/windows.json" --content-type application/json --only-show-errors \
-  && echo "windows: $(python3 -c 'import json; print(len(json.load(open("windows.json"))))') apps" || echo "::warning::windows.json not published"
+# Windows catalogs for the web store and YFAppCenter:
+# - windows.tsv -> s3://yf-apps/repo/windows.json (public)
+# - private-windows.tsv -> s3://yf-apps-private/repo/windows.json (behind login)
+# ({repo: {version, date, name, size, url, sha256, key}}). Every run, cheap; a failing app is left out, never fatal.
+build_windows_catalog() {
+  local tsv=$1 bucket=$2 label=$3
+  [ -f "$tsv" ] || return 0
+  {
+    echo '{'
+    first=1
+    while read -r repo pattern key release_tag; do
+      local tag_args=()
+      [ -n "${release_tag:-}" ] && tag_args=("$release_tag")
+      entry=$(GH_TOKEN=${OWN_TOKEN:-$GH_TOKEN} gh release view "${tag_args[@]}" -R "$repo" --json tagName,publishedAt,assets \
+        --jq "{tag: (.tagName | ltrimstr(\"v\")), date: .publishedAt, asset: ([.assets[] | select(.name | test(\"$pattern\"))][0])}
+              | select(.asset) | {version: ((.asset.name | try (capture(\"Setup-(?<v>.+)[.]exe$\").v) catch null) // .tag), date, name: .asset.name, size: .asset.size, url: .asset.url,
+                                 sha256: (.asset.digest // \"\" | ltrimstr(\"sha256:\")), key: \"$key\"}" 2>/dev/null) || continue
+      [ -n "$entry" ] || { echo "::warning::$label: $repo has no asset matching $pattern" >&2; continue; }
+      [ $first = 1 ] || echo ','
+      first=0
+      printf '"%s": %s\n' "$repo" "$entry"
+    done < <(grep -v '^\s*#' "$tsv" | grep .)
+    echo '}'
+  } > "${label}.json"
+  python3 -m json.tool "${label}.json" > /dev/null && s3 cp "${label}.json" "s3://$bucket/repo/windows.json" --content-type application/json --only-show-errors \
+    && echo "$label: $(python3 -c "import json; print(len(json.load(open('${label}.json'))))") apps" || echo "::warning::${label}.json not published"
+}
+
+build_windows_catalog windows.tsv yf-apps windows
+build_windows_catalog private-windows.tsv yf-apps-private private-windows

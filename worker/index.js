@@ -17,6 +17,21 @@ export default {
   },
 
   async fetch(request, env, ctx) {
+    const origin = request.headers.get('origin') || '';
+    const webOrigin = origin === 'https://apps.yfserver.de' || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ? origin : '';
+    if (request.method === 'OPTIONS') {
+      if (!webOrigin) return new Response(null, { status: 403 });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': webOrigin,
+          'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+          'access-control-allow-headers': 'Authorization',
+          'access-control-max-age': '86400',
+          'vary': 'Origin',
+        },
+      });
+    }
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     let key;
     try {
@@ -27,13 +42,15 @@ export default {
     let bucket = env.PUBLIC;
     if (key === 'private' || key.startsWith('private/')) {
       if (!authorized(request, env)) {
-        return new Response('Login required', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="YFAppstore", charset="UTF-8"' } });
+        const h = { 'WWW-Authenticate': 'Basic realm="YFAppstore", charset="UTF-8"' };
+        if (webOrigin) { h['access-control-allow-origin'] = webOrigin; h['vary'] = 'Origin'; }
+        return new Response('Login required', { status: 401, headers: h });
       }
       bucket = env.PRIVATE;
       key = key.slice('private/'.length);
     }
     const repo = bucket === env.PUBLIC ? 'public' : 'private';
-    if (key === 'stats.json') return stats(env, repo);
+    if (key === 'stats.json') return stats(env, repo, webOrigin);
     if (!key.startsWith('repo/') || key.includes('..')) return new Response('Not found', { status: 404 });
 
     const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
@@ -42,8 +59,9 @@ export default {
     object.writeHttpMetadata(headers);
     headers.set('etag', object.httpEtag);
     headers.set('accept-ranges', 'bytes');
-    // The web store (apps.yfserver.de, local previews) reads the public index; the private repo stays same-origin only
+    // The public repo is open to all origins; the private repo allows CORS only for the own store at apps.yfserver.de
     if (bucket === env.PUBLIC) headers.set('access-control-allow-origin', '*');
+    else if (webOrigin) { headers.set('access-control-allow-origin', webOrigin); headers.set('vary', 'Origin'); }
     if (!('body' in object)) return new Response(null, { status: 304, headers }); // If-None-Match matched
     let status = 200;
     if (request.headers.has('range') && object.range) {
@@ -64,7 +82,7 @@ export default {
   },
 };
 
-async function stats(env, repo) {
+async function stats(env, repo, webOrigin) {
   const out = {};
   if (env.STATS) {
     const { results } = await env.STATS.prepare('SELECT pkg, version_code, n FROM downloads WHERE repo = ?1').bind(repo).all();
@@ -72,6 +90,7 @@ async function stats(env, repo) {
   }
   const headers = { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' };
   if (repo === 'public') headers['access-control-allow-origin'] = '*';
+  else if (webOrigin) { headers['access-control-allow-origin'] = webOrigin; headers['vary'] = 'Origin'; }
   return new Response(JSON.stringify(out), { headers });
 }
 

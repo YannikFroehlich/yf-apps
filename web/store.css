@@ -1,5 +1,6 @@
 /* Store-specific additions to the yfserver design system (web/yfserver/yfserver.css). Prefix st-. */
 body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
+.st-login-btn.is-on { color: var(--yf-brand); border-color: color-mix(in srgb, var(--yf-brand) 45%, var(--yf-line)); }
 /* No blue tap flash in the WebView and mobile browsers; buttons and cards have their own press/hover feedback. */
 * { -webkit-tap-highlight-color: transparent; }
 
