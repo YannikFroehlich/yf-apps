@@ -3,6 +3,8 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-login-btn.is-on { color: var(--yf-brand); border-color: color-mix(in srgb, var(--yf-brand) 45%, var(--yf-line)); }
 /* No blue tap flash in the WebView and mobile browsers; buttons and cards have their own press/hover feedback. */
 * { -webkit-tap-highlight-color: transparent; }
+/* Prevent horizontal page scrolling; vertical scrolling only (carousels like .st-shots keep their own overflow-x). */
+html, body { overflow-x: clip; }
 
 /* Hero, like the portal */
 .st-hero { padding: 64px 0 40px; }
@@ -18,6 +20,10 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-get b { font-weight: 600; }
 
 /* Cards: status dot for apps that are not installed, action chip above the stretched link */
+.yf-app { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.yf-app > div { min-width: 0; }
+.yf-app-name, .yf-app-desc { overflow-wrap: anywhere; }
+.yf-app-foot { flex-wrap: wrap; row-gap: 8px; }
 .yf-dot.st-off { --c: var(--yf-faint); }
 .yf-dot.st-off::after { display: none; }
 .st-chip-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; background: none; color: var(--yf-text); font-family: inherit; }
@@ -27,9 +33,10 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 
 /* Detail page */
 .st-head { display: flex; align-items: center; gap: 22px; margin: 36px 0 24px; }
+.st-head > div { min-width: 0; }
 .st-head img { width: 88px; height: 88px; border-radius: 22px; box-shadow: var(--yf-shadow); }
-.st-head h1 { font-size: clamp(32px, 6vw, 48px); }
-.st-head .yf-sub { margin-top: 8px; font-size: 16px; }
+.st-head h1 { font-size: clamp(32px, 6vw, 48px); overflow-wrap: anywhere; }
+.st-head .yf-sub { margin-top: 8px; font-size: 16px; overflow-wrap: anywhere; }
 .st-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .st-actions .yf-btn { min-width: 180px; }
 @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
@@ -39,23 +46,28 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .yf-app { transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), border-color .25s, box-shadow .25s; }
 .yf-app:active { transform: scale(.985); }
 /* Progress fill: GPU-composited scaleX bar with luminous leading edge, liquid shimmer sweep, and smooth installing/done transitions */
-.st-busy {
+.st-busy,
+.yf-btn.is-primary.st-busy {
   position: relative; overflow: hidden; isolation: isolate; cursor: default;
   color: var(--yf-text) !important;
   background: color-mix(in srgb, var(--yf-brand) 9%, var(--yf-soft)) !important;
   border-color: color-mix(in srgb, var(--yf-brand) 44%, var(--yf-line-2)) !important;
   transition: border-color .35s var(--yf-ease), box-shadow .4s var(--yf-ease), background-color .35s;
   animation: st-busy-in .34s cubic-bezier(.34, 1.56, .64, 1); }
+.yf-btn.st-busy:hover { box-shadow: none; }
 .st-fill {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: 0;
   transform-origin: 0 50%; transform: scaleX(var(--p, 0)); will-change: transform;
   background: linear-gradient(90deg,
     color-mix(in srgb, var(--yf-brand) 38%, transparent) 0%,
     color-mix(in srgb, var(--yf-brand) 68%, transparent) 100%);
   box-shadow: inset -2px 0 10px color-mix(in srgb, #fff 55%, var(--yf-brand)), inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent);
   transition: transform .36s cubic-bezier(.22, 1, .36, 1), opacity .35s; }
-.st-busy::after {
+.st-busy::after,
+.yf-btn.is-primary.st-busy::after,
+.yf-btn.is-primary.st-busy:hover::after {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  translate: none; transition: none;
   background: linear-gradient(108deg, transparent 18%, color-mix(in srgb, #fff 36%, var(--yf-brand)) 48%, transparent 78%);
   transform: translateX(-115%); will-change: transform;
   animation: st-sweep 1.5s cubic-bezier(.4, 0, .2, 1) infinite; }
@@ -66,7 +78,8 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
   border-top-color: var(--yf-text); border-right-color: color-mix(in srgb, var(--yf-text) 65%, transparent);
   animation: st-spin .78s cubic-bezier(.55, .15, .45, .85) infinite; }
 /* Installing: full luminous emerald glass pill with soft breathing aura and silky aurora sweep */
-.st-busy.st-installing {
+.st-busy.st-installing,
+.yf-btn.is-primary.st-busy.st-installing {
   border-color: color-mix(in srgb, var(--yf-brand) 72%, var(--yf-line-2)) !important;
   animation: st-inst-glow 2s ease-in-out infinite; }
 .st-busy.st-installing .st-fill {
@@ -74,7 +87,10 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
   background: linear-gradient(135deg,
     color-mix(in srgb, var(--yf-brand) 52%, transparent),
     color-mix(in srgb, var(--yf-brand) 34%, transparent)); }
-.st-busy.st-installing::after {
+.st-busy.st-installing::after,
+.yf-btn.is-primary.st-busy.st-installing::after,
+.yf-btn.is-primary.st-busy.st-installing:hover::after {
+  translate: none; transition: none;
   background: linear-gradient(108deg, transparent 12%, color-mix(in srgb, #fff 44%, var(--yf-brand)) 48%, transparent 84%);
   animation-duration: 1.35s; }
 /* Waiting for Android's install confirmation: gentle breathing ring */
@@ -121,17 +137,19 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 .st-facts dd { margin: 0; overflow-wrap: anywhere; }
 .st-facts code { font-size: 12.5px; }
 .st-h2 { margin: 56px 0 6px; font-size: 13px; font-weight: 500; color: var(--yf-faint); letter-spacing: 0; }
+.st-versions .yf-post { grid-template-columns: minmax(0, 1fr) auto; }
 .st-versions .yf-post:hover { background: none; }
 .st-versions .yf-post:hover :is(.yf-post-t, .yf-post-d) { transform: none; }
 .st-versions .yf-post:hover time { opacity: 1; }
 /* Version list: "Was ist neu" folds open under each version, the action sits below it */
+.st-ver > * { min-width: 0; }
 .st-ver :is(.st-notes, .st-ver-act) { grid-column: 1 / -1; }
 .st-notes { margin-top: 8px; }
 .st-notes summary { width: fit-content; cursor: pointer; font-size: 13px; color: var(--yf-muted); list-style: none; }
 .st-notes summary::-webkit-details-marker { display: none; }
 .st-notes summary::before { content: "▸"; display: inline-block; width: 14px; transition: transform .2s; }
 .st-notes[open] summary::before { transform: rotate(90deg); }
-.st-notes .yf-prose { margin-top: 8px; padding-left: 14px; font-size: 14.5px; line-height: 1.6; color: var(--yf-muted); }
+.st-notes .yf-prose { margin-top: 8px; padding-left: 14px; font-size: 14.5px; line-height: 1.6; color: var(--yf-muted); overflow-wrap: anywhere; }
 .st-notes .yf-prose :is(p, ul) { margin: 0 0 .7em; }
 .st-notes .yf-prose ul { padding-left: 18px; }
 .st-notes .yf-prose h4 { margin: .9em 0 .3em; font-size: 13px; font-weight: 600; color: var(--yf-text); }
@@ -232,6 +250,8 @@ body.ptr-result .st-ptr-pill { animation: st-nod .48s cubic-bezier(.34, 1.56, .6
 @media (prefers-reduced-motion: reduce) { .st-ptr *, .st-ptr *::before, .st-busy, .st-fill, .st-spin, .st-busy::after, .st-confirm, .st-done, .st-check, .st-check path { animation: none !important; transition: none !important; } }
 
 @media (max-width: 680px) {
+  .yf-top { gap: 12px; }
+  .yf-grid { grid-template-columns: minmax(0, 1fr); }
   .st-hero { padding: 40px 0 28px; }
   .st-get { flex-wrap: wrap; }
   .st-get .yf-btn { width: 100%; }
@@ -240,7 +260,7 @@ body.ptr-result .st-ptr-pill { animation: st-nod .48s cubic-bezier(.34, 1.56, .6
   .st-body { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .st-shots { margin: 28px -16px 0; padding: 0 16px 8px; scroll-padding-inline: 16px; }
   .st-shots img { height: 180px; }
-  .st-versions .yf-post { margin: 0 -16px; padding: 14px 16px; }
+  .st-versions .yf-post { grid-template-columns: minmax(0, 1fr); margin: 0 -16px; padding: 14px 16px; }
 }
 
 /* Search and category filter above the app list */
@@ -250,7 +270,7 @@ body.ptr-result .st-ptr-pill { animation: st-nod .48s cubic-bezier(.34, 1.56, .6
 .st-search svg { width: 16px; height: 16px; flex: none; }
 .st-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--yf-text); font: inherit; font-size: 14px; outline: none; }
 .st-search input::placeholder { color: var(--yf-faint); }
-.st-cats { flex: none; }
+.st-cats { flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .st-none { grid-column: 1 / -1; padding: 24px 0; }
 .st-h2-apps + .st-find { margin-top: 0; }
 

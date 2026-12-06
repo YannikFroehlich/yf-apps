@@ -65,6 +65,7 @@
   const winRelease = (w) => (w.private ? privateWindows[w.repo] : windows[w.repo]);
   const visibleWindows = () => WINDOWS.filter((w) => !w.private || privateWindows[w.repo]);
   let downloads = {};   // {pkg: {versionCode: n}} from repo.yfserver.de/stats.json (counted by the worker)
+  let downloadsJson = '{}';
   // App colors as on yfserver.de; unknown apps get the neutral text color
   const COLORS = {
     'de.yfserver.yfremote': '#6366f1',
@@ -227,7 +228,14 @@
     failed = false;
     // Download counts are optional decoration: never block or fail the store on them
     fetch(`${REPO.replace(/\/repo$/, '')}/stats.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {}))
-      .then((d) => { downloads = d; if (apps) render(); }).catch(() => {});
+      .then((d) => {
+        const next = JSON.stringify(d);
+        if (next === downloadsJson) return;
+        downloadsJson = next;
+        downloads = d;
+        // Do not wipe the DOM mid-progress/completion animation; next route change or refresh shows updated counts
+        if (apps && !Object.keys(busy).length && !Object.values(justDone).some((t) => Date.now() - t < 1800)) render();
+      }).catch(() => {});
     try {
       if (native) {
         installed = JSON.parse(native.installed() || '{}');
@@ -973,6 +981,11 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       if (fraction == null) {
         delete busy[pkg];
         if (prev != null) justDone[pkg] = Date.now();
+        if (native) {
+          installed = JSON.parse(native.installed() || '{}');
+          held = JSON.parse(native.held?.() || '{}');
+          conflicts = JSON.parse(native.conflicts?.() || '[]');
+        }
         render();
         return;
       }

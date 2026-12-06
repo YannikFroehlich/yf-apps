@@ -78,6 +78,7 @@ class MainActivity : Activity() {
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.setSupportZoom(false)
+            isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER // no stretch at the top/bottom edge, feels like an app, not a browser
             addJavascriptInterface(Bridge(), "YFNative")
             webViewClient = Client()
