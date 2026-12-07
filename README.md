@@ -36,7 +36,7 @@ installer writes under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall
 `scripts/update.sh` writes `repo/windows.json` (newest version, date, size, download URL, `sha256` = GitHub's asset
 digest, `key`) on every run; `WINDOWS` in `web/app.js` holds name, text, icon (`web/icons/win-*.png`), color and link.
 
-- **Website:** section "Für Windows" with the installer download; each app has a detail page `#/win/<id>` (facts, install button, screenshot strip with the same full-screen viewer as the Android apps). Screenshots come from yfserver.de (`yfserver-blog/public/screens/<slug>-<n>.webp` plus `-800` thumbnails), listed with captions in `WINDOWS[].shots`.
+- **Website:** section "Für Windows" with the installer download; each app has a detail page `#/win/<id>` (facts, install button, screenshot strip with the same full-screen viewer as the Android apps). Screenshots come from yfserver.de (`yfserver-blog/public/screens/<slug>-<n>.webp` plus `-800` thumbnails), or from `web/screens/` (YFRemote for Windows, YFTimeTracker with demo data), listed with captions in `WINDOWS[].shots`.
 - **YFAppCenter:** its "Store" section shows https://apps.yfserver.de in a WebView2. The page detects
   `window.chrome.webview`, lists only the Windows apps and talks to YFAppCenter by `postMessage` (contract at the top of
   `app.js`): YFAppCenter reads the installed versions from the registry, downloads the installer, checks its SHA-256 and
