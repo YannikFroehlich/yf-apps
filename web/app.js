@@ -66,7 +66,15 @@
         'Sessions durchsuchen, ergänzen und als CSV exportieren',
       ].map((c, i) => [`screens/yftimetracker-${i + 1}.webp`, `screens/yftimetracker-${i + 1}.webp`, c]) },
     { id: 'yfappcenter', repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
-      summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11' },
+      summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11',
+      shots: [
+        'Startseite mit Banner und laufendem Spiel',
+        'Startseite mit Favoriten und eigenen Kategorien',
+        'Spiele aus allen Launchern, filtern und sortieren',
+        'Spielzeit aus YFTimeTracker: diese Woche, dieser Monat, insgesamt',
+        'Eigene Programme und Verknüpfungen',
+        'Store: meine Windows-Programme installieren und aktualisieren',
+      ].map((c, i) => [`screens/yfappcenter-${i + 1}.webp`, `screens/yfappcenter-${i + 1}.webp`, c]) },
   ];
   let windows = {};
   let privateWindows = {};
