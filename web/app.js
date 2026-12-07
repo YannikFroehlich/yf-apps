@@ -55,7 +55,16 @@
       link: 'https://github.com/YannikFroehlich/YFRemote.Server/releases/tag/develop', needs: 'Windows 10 (1809) oder 11',
       description: 'Vorabversion (Branch develop) von YFRemote für Windows mit den neuesten Änderungen vor dem regulären Release. Installiert sich unter eigener ID (YFRemoteDev) parallel zur stabilen YFRemote-Version.' },
     { id: 'yftimetracker', repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
-      summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)' },
+      summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)',
+      shots: [
+        'Dashboard: laufendes Spiel, Spielzeit heute, diese Woche und insgesamt',
+        'Statistiken: Spielzeit-Trend und Top-Spiele',
+        'Zeitraumvergleich, Spielmuster und Kalender-Heatmap',
+        'Jahresrückblick mit Monatsverlauf und Highlights',
+        'Bibliothek mit Spielen aus allen Launchern, Tags und Favoriten',
+        'Spieldetails mit Verlauf der letzten 30 Tage',
+        'Sessions durchsuchen, ergänzen und als CSV exportieren',
+      ].map((c, i) => [`screens/yftimetracker-${i + 1}.webp`, `screens/yftimetracker-${i + 1}.webp`, c]) },
     { id: 'yfappcenter', repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
       summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11' },
   ];
