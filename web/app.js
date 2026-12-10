@@ -52,7 +52,7 @@
     { id: 'yfremote-dev', repo: 'YannikFroehlich/YFRemote.Server', catalogKey: 'private:YannikFroehlich/YFRemote.Server', private: true,
       name: 'YFRemote Dev', icon: 'icons/win-yfremote.png', color: '#6366f1',
       summary: 'Develop-Vorabversion des Windows-Servers – parallel zur stabilen Version installierbar.',
-      link: 'https://github.com/YannikFroehlich/YFRemote.Server/releases/tag/develop', needs: 'Windows 10 (1809) oder 11',
+      link: 'https://github.com/YannikFroehlich/YFRemote.Server/releases/tag/develop-build', needs: 'Windows 10 (1809) oder 11',
       description: 'Vorabversion (Branch develop) von YFRemote für Windows mit den neuesten Änderungen vor dem regulären Release. Installiert sich unter eigener ID (YFRemoteDev) parallel zur stabilen YFRemote-Version.' },
     { id: 'yftimetracker', repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
       summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)',
