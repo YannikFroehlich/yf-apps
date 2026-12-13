@@ -5,6 +5,7 @@ body:not(.is-app) .st-app, body.is-app .st-web { display: none; }
 * { -webkit-tap-highlight-color: transparent; }
 /* Prevent horizontal page scrolling; vertical scrolling only (carousels like .st-shots keep their own overflow-x). */
 html, body { overflow-x: clip; }
+body.is-app { overscroll-behavior-y: none; }
 
 /* Hero, like the portal */
 .st-hero { padding: 64px 0 40px; }
@@ -201,7 +202,7 @@ body { --ptr-d: 0px; --ptr-p: 0; }
 body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transform-origin: 50% 0; will-change: transform, filter;
   transform: translateY(calc(var(--ptr-d) * .48)) scale(calc(1 - var(--ptr-p) * .035));
   filter: blur(calc(var(--ptr-p) * 6px)) saturate(calc(1 - var(--ptr-p) * .35)); opacity: calc(1 - var(--ptr-p) * .26); }
-body:is(.ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transition: transform .62s var(--yf-ease), filter .5s var(--yf-ease), opacity .5s; }
+body:is(.ptr-waiting, .ptr-result, .ptr-back) .yf-wrap { transition: transform .46s var(--yf-ease), filter .42s var(--yf-ease), opacity .42s; }
 /* Frosted glass pill with a luminous glow in the app colors behind the glass */
 .st-ptr { position: fixed; top: 0; left: 0; right: 0; z-index: 25; display: flex; justify-content: center; pointer-events: none; visibility: hidden; }
 body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .st-ptr { visibility: visible; }
@@ -212,11 +213,12 @@ body:is(.ptr-pull, .ptr-waiting, .ptr-result, .ptr-back) .st-ptr { visibility: v
   transform: translateY(calc(var(--ptr-d) - 74px)) scale(calc(.84 + var(--ptr-p) * .16)); opacity: min(1, calc(var(--ptr-p) * 2.2)); }
 .st-ptr-pill::before { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: inherit; filter: blur(18px);
   background: conic-gradient(from calc(var(--ptr-p) * 200deg + var(--ptr-a)), var(--glow)); opacity: calc(var(--ptr-p) * .42); transition: opacity .45s; }
-body.ptr-ready .st-ptr-pill { border-color: color-mix(in srgb, var(--yf-brand) 45%, var(--yf-line-2)); }
+body:is(.ptr-ready, .ptr-waiting) .st-ptr-pill { border-color: color-mix(in srgb, var(--yf-brand) 45%, var(--yf-line-2)); }
 /* Dots: start on one point and spread into a colorful row as you pull; morph into a result badge when done */
 .st-ptr-icons { position: relative; width: 100%; height: 28px; display: grid; place-items: center; }
 .st-ptr-icons span { position: absolute; left: 50%; top: 9px; width: 10px; height: 10px; margin-left: -5px; z-index: var(--i);
   transform: translateX(calc(var(--x) * var(--ptr-p))) scale(calc(.7 + var(--ptr-p) * .3)); transition: opacity .25s, transform .4s var(--yf-ease); }
+body.ptr-pull :is(.st-ptr-pill, .st-ptr-pill::before, .st-ptr-icons span) { transition: none; }
 .st-ptr-icons i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--yf-text));
   box-shadow: 0 0 10px color-mix(in srgb, var(--c, var(--yf-text)) 45%, transparent); }
 .st-ptr-badge { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; opacity: 0; transform: scale(.45);
@@ -229,8 +231,8 @@ body.ptr-result .st-ptr-icons span { opacity: 0; transform: translateX(0) scale(
 body.ptr-result .st-ptr-badge { opacity: 1; transform: scale(1); }
 body.ptr-result .st-ptr-badge path { animation: st-check-draw .45s cubic-bezier(.22, 1, .36, 1) .06s forwards; }
 .st-ptr-t { font-size: 12.5px; font-weight: 500; color: var(--yf-faint); white-space: nowrap; transition: color .2s; }
-body.ptr-ready .st-ptr-t, body.ptr-result .st-ptr-t { color: var(--yf-text); }
-body:is(.ptr-waiting, .ptr-result, .ptr-back) :is(.st-ptr-pill, .st-ptr-icons span) { transition: transform .58s var(--yf-ease), opacity .35s, border-color .35s; }
+body:is(.ptr-ready, .ptr-waiting, .ptr-result) .st-ptr-t { color: var(--yf-text); }
+body:is(.ptr-waiting, .ptr-result, .ptr-back) :is(.st-ptr-pill, .st-ptr-icons span) { transition: transform .46s var(--yf-ease), opacity .32s, border-color .3s; }
 /* Armed: the dots hop once with spring bounce, one after the other */
 body.ptr-pull.ptr-ready .st-ptr-icons i { animation: st-hop .48s cubic-bezier(.34, 1.56, .64, 1) calc(var(--i) * 45ms) both; }
 /* Checking: a fluid sine wave runs through the dots, the glow turns */

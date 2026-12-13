@@ -873,41 +873,63 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
   addEventListener('hashchange', render);
 
   // Pull to refresh (app only). The page sinks back and blurs while a frosted glass pill drops in from the top;
-  // the store's app icons fly out of a stack into a row inside it, lit by a glow in the app colors. Released past
-  // the trigger point, the icons hop in a wave while the app checks the repos; then the pill tells the result
-  // ("Alles aktuell" / "2 Updates") and floats away while the page comes back into focus.
-  // State lives in classes on <body> (ptr-pull, ptr-back, ptr-waiting, ptr-result) plus --ptr-d (px) and --ptr-p (0..1).
+  // four app-colored dots spread out into a row, lit by a glow in the app colors. Released past the trigger point,
+  // the dots bounce in a wave while the app checks the repos; then the pill shows the result ("Alles aktuell" /
+  // "2 Updates verfügbar") and glides away while the page returns to focus.
+  // Explicit state machine: 'idle' | 'pulling' | 'waiting' | 'result' | 'returning'.
+  // Body classes mirror the state (ptr-pull, ptr-waiting, ptr-result, ptr-back) plus --ptr-d (px) and --ptr-p (0..1).
   const ptr = document.createElement('div');
   ptr.className = 'st-ptr';
   ptr.setAttribute('role', 'status');
-  const MAX = 140, PULL = 84, REST = 92; // px: furthest pull, trigger point, resting place while waiting
+  const MAX = 140, PULL = 84, REST = 92, SLOP = 10; // px: max pull, trigger point, resting height, gesture threshold
   const body = document.body;
-  let pull = null, waiting = 0, clearBack = 0, frame = 0, since = 0;
+  const PTR_CLASSES = ['ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result', 'ptr-ready', 'ptr-has-updates'];
+  let ptrState = 'idle', gesture = null, frame = 0, since = 0;
+  let waitTimer = 0, minWaitTimer = 0, resultTimer = 0, backTimer = 0;
+
+  const clearPtrTimers = () => {
+    clearTimeout(waitTimer); waitTimer = 0;
+    clearTimeout(minWaitTimer); minWaitTimer = 0;
+    clearTimeout(resultTimer); resultTimer = 0;
+    clearTimeout(backTimer); backTimer = 0;
+    cancelAnimationFrame(frame); frame = 0;
+  };
   const label = (t) => { const el = ptr.querySelector('.st-ptr-t'); if (el) el.textContent = t; };
   const setPull = (d) => {
-    body.style.setProperty('--ptr-d', `${d}px`);
-    body.style.setProperty('--ptr-p', Math.min(d / PULL, 1));
-    const ready = d >= PULL;
-    if (ready !== body.classList.contains('ptr-ready')) {
-      body.classList.toggle('ptr-ready', ready);
-      if (body.classList.contains('ptr-pull')) {
+    const clamped = Math.max(0, Math.min(d, MAX));
+    body.style.setProperty('--ptr-d', `${clamped}px`);
+    body.style.setProperty('--ptr-p', String(Math.min(clamped / PULL, 1)));
+    if (ptrState === 'pulling') {
+      const ready = clamped >= PULL;
+      if (ready !== body.classList.contains('ptr-ready')) {
+        body.classList.toggle('ptr-ready', ready);
         if (ready) navigator.vibrate?.(8);
         label(ready ? 'Loslassen zum Aktualisieren' : 'Ziehen zum Aktualisieren');
       }
     }
   };
-  const phase = (cls) => {
-    clearTimeout(clearBack); clearBack = 0;
-    body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result');
+  const resetIdle = () => {
+    clearPtrTimers();
+    ptrState = 'idle';
+    body.classList.remove(...PTR_CLASSES);
+    body.style.setProperty('--ptr-d', '0px');
+    body.style.setProperty('--ptr-p', '0');
+  };
+  const setPhase = (next, cls) => {
+    clearPtrTimers();
+    ptrState = next;
+    body.classList.remove('ptr-pull', 'ptr-back', 'ptr-waiting', 'ptr-result', 'ptr-ready');
     if (cls) body.classList.add(cls);
   };
-  const glideBack = () => {
-    phase('ptr-back');
+  const glideBack = (instant = false) => {
+    if (instant) { resetIdle(); return; }
+    setPhase('returning', 'ptr-back');
     setPull(0);
     // Remove ptr-back after the glide-home transition so .yf-wrap drops will-change/filter cleanly
-    clearBack = setTimeout(() => {
-      if (!waiting && !pull) body.classList.remove('ptr-back', 'ptr-ready', 'ptr-has-updates');
-    }, 680);
+    backTimer = setTimeout(() => {
+      backTimer = 0;
+      if (ptrState === 'returning') resetIdle();
+    }, 520);
   };
   // Four app-colored dots that spread from one point into a row as you pull, bounce in a wave while checking,
   // and morph into a result checkmark badge on completion.
@@ -925,48 +947,85 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
         <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
   }
   function finish() {
-    clearTimeout(waiting);
-    waiting = 0;
+    if (ptrState !== 'waiting') return;
     const n = pending(apps || []).length;
     body.classList.toggle('ptr-has-updates', n > 0);
     label(n ? (n === 1 ? '1 Update verfügbar' : `${n} Updates verfügbar`) : 'Alles aktuell');
-    phase('ptr-result');
-    setTimeout(() => { if (!waiting && !pull) glideBack(); }, 1150);
+    setPhase('result', 'ptr-result');
+    resultTimer = setTimeout(() => {
+      resultTimer = 0;
+      if (ptrState === 'result') glideBack();
+    }, 1150);
   }
+  const abortPull = (instant = false) => {
+    const wasActive = Boolean(gesture?.active);
+    const prevD = gesture?.d ?? 0;
+    gesture = null;
+    if (wasActive && ptrState === 'pulling') glideBack(instant || prevD <= 1);
+  };
+  const findTouch = (list, id) => {
+    for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+    return null;
+  };
+  const hasScrolledParent = (el) => {
+    for (let cur = el; cur && cur !== document.body && cur !== document.documentElement; cur = cur.parentElement) {
+      if (cur.scrollTop > 0) return true;
+    }
+    return false;
+  };
   if (native) {
     body.append(ptr);
     addEventListener('touchstart', (e) => {
-      pull = scrollY <= 0 && !waiting && !document.querySelector('dialog[open]') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false } : null;
+      if (e.touches.length !== 1) { abortPull(); return; }
+      if (ptrState !== 'idle' && ptrState !== 'returning') { gesture = null; return; }
+      if (scrollY > 0 || document.querySelector('dialog[open]') || hasScrolledParent(e.target)) { gesture = null; return; }
+      const t = e.touches[0];
+      gesture = { id: t.identifier, x: t.clientX, y: t.clientY, d: 0, active: false };
     }, { passive: true });
     addEventListener('touchmove', (e) => {
-      if (!pull) return;
-      const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
-      if (!pull.on) {
-        if (Math.abs(dx) > Math.abs(dy) || dy < 0) { pull = null; return; } // sideways swipe (screenshots) or scrolling down the page
-        if (dy < 8) return; // small jitter is not a pull
-        pull.on = true;
-        pull.y += 8;
+      if (!gesture) return;
+      if (e.touches.length !== 1) { abortPull(); return; }
+      const t = findTouch(e.touches, gesture.id);
+      if (!t) { abortPull(); return; }
+      const dx = t.clientX - gesture.x, dy = t.clientY - gesture.y;
+      if (!gesture.active) {
+        if (scrollY > 0 || dy < -4 || (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 6)) { gesture = null; return; }
+        if (dy < SLOP) return;
+        gesture.active = true;
+        gesture.y = t.clientY;
+        gesture.d = 0;
         fill();
-        body.classList.remove('ptr-ready');
-        phase('ptr-pull');
+        setPhase('pulling', 'ptr-pull');
+        setPull(0);
+        if (e.cancelable) e.preventDefault();
+        return;
       }
+      if (e.cancelable) e.preventDefault();
       // Rubber band: follows 1:1 at first, harder the further it goes, never beyond MAX.
-      pull.d = MAX * (1 - Math.exp(-Math.max(dy - 8, 0) / 180));
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (pull?.on) setPull(pull.d); });
-    }, { passive: true });
-    addEventListener('touchend', () => {
-      if (!pull?.on) { pull = null; return; }
+      // Pulling back up (dy <= 0) smoothly collapses the indicator to 0 without fighting page scroll.
+      gesture.d = dy > 0 ? MAX * (1 - Math.exp(-dy / 180)) : 0;
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (ptrState === 'pulling' && gesture?.active) setPull(gesture.d); });
+    }, { passive: false });
+    addEventListener('touchend', (e) => {
+      if (!gesture) return;
+      if (e.touches.length > 0 && !findTouch(e.changedTouches, gesture.id)) return;
+      const wasActive = gesture.active, finalD = gesture.d;
+      gesture = null;
+      if (!wasActive || ptrState !== 'pulling') return;
       cancelAnimationFrame(frame); frame = 0;
-      if (pull.d >= PULL) {
-        phase('ptr-waiting');
+      if (finalD >= PULL) {
+        setPhase('waiting', 'ptr-waiting');
         setPull(REST);
         label('Suche nach Updates …');
         since = performance.now();
-        waiting = setTimeout(finish, 15000);
+        waitTimer = setTimeout(finish, 15000);
         native.check();
-      } else glideBack();
-      pull = null;
+      } else glideBack(finalD <= 1);
     });
+    addEventListener('touchcancel', () => abortPull());
+    addEventListener('scroll', () => { if (scrollY > 0 && ptrState === 'pulling') abortPull(true); }, { passive: true });
+    addEventListener('hashchange', () => { if (ptrState === 'pulling') abortPull(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && ptrState === 'pulling') abortPull(true); });
   }
 
   function patchBusyButton(b, frac, installing, txt) {
@@ -990,7 +1049,15 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
     refresh() {
       const done = load();
       // Keep the wave on screen for at least 0.9 s, so a fast check does not just flash.
-      if (waiting) done.then(() => setTimeout(() => waiting && finish(), Math.max(0, 900 - (performance.now() - since))));
+      if (ptrState === 'waiting' && !minWaitTimer) {
+        done.then(() => {
+          if (ptrState !== 'waiting' || minWaitTimer) return;
+          minWaitTimer = setTimeout(() => {
+            minWaitTimer = 0;
+            if (ptrState === 'waiting') finish();
+          }, Math.max(0, 900 - (performance.now() - since)));
+        });
+      }
       return done;
     },
     progress(pkg, fraction) {
