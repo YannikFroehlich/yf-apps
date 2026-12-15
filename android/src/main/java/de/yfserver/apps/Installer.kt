@@ -314,6 +314,7 @@ object History {
 object Notify {
     private const val PROGRESS = "installs"
     const val UPDATES = "updates"
+    private const val BRAND_COLOR = 0xFF22C55E.toInt()
 
     private fun nm(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -330,7 +331,8 @@ object Notify {
     /** percent null = installing (indeterminate bar). */
     fun progress(ctx: Context, pkg: String, name: String, percent: Int?) {
         nm(ctx).notify(pkg.hashCode(), Notification.Builder(ctx, PROGRESS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(BRAND_COLOR)
             .setContentTitle(if (percent == null) "$name wird installiert" else "$name wird geladen")
             .setContentText(if (percent == null) "Gleich fertig …" else "$percent %")
             .setProgress(100, percent ?: 0, percent == null)
@@ -342,7 +344,8 @@ object Notify {
 
     fun result(ctx: Context, pkg: String, title: String, text: String, tap: PendingIntent? = null) {
         nm(ctx).notify(pkg.hashCode(), Notification.Builder(ctx, UPDATES)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
@@ -354,7 +357,8 @@ object Notify {
     fun summary(ctx: Context, names: List<String>) {
         val title = if (names.size == 1) "Update für ${names[0]}" else "${names.size} Updates verfügbar"
         nm(ctx).notify(1, Notification.Builder(ctx, UPDATES)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(BRAND_COLOR)
             .setContentTitle(title)
             .setContentText(names.joinToString(", "))
             .setAutoCancel(true)
@@ -368,7 +372,8 @@ object Notify {
         val names = (prefs.getString("updated", "")!!.split("\n").filter { it.isNotEmpty() } + name).distinct()
         prefs.edit().putString("updated", names.joinToString("\n")).apply()
         nm(ctx).notify(2, Notification.Builder(ctx, UPDATES)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(BRAND_COLOR)
             .setContentTitle(if (names.size == 1) "${names[0]} aktualisiert" else "${names.size} Apps aktualisiert")
             .setContentText(if (names.size == 1) "Automatisch aus YFAppstore aktualisiert" else names.joinToString(", "))
             .setAutoCancel(true)
