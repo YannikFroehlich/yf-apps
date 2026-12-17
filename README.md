@@ -41,7 +41,7 @@ digest, `key`) on every run; `WINDOWS` in `web/app.js` holds name, text, icon (`
   `window.chrome.webview`, lists only the Windows apps and talks to YFAppCenter by `postMessage` (contract at the top of
   `app.js`): YFAppCenter reads the installed versions from the registry, downloads the installer, checks its SHA-256 and
   runs it with `--silent`. It only accepts installers from a release of a `YannikFroehlich/*` repo listed in
-  `windows.json` (`Store.cs` in YFAppCenter). After the first install the apps update themselves via Velopack; the
+  `windows.json` (`Store.cs` in YFAppCenter). After the first install the apps update themselves (Velopack, YFMirror with its own updater); the
   store shows "Update auf …" and can run the newer installer right away.
 
 ## Android app "YFAppstore" (`android/`)
