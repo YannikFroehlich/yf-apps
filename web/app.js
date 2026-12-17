@@ -75,6 +75,9 @@
         'Eigene Programme und Verknüpfungen',
         'Store: meine Windows-Programme installieren und aktualisieren',
       ].map((c, i) => [`screens/yfappcenter-${i + 1}.webp`, `screens/yfappcenter-${i + 1}.webp`, c]) },
+    { id: 'yfmirror', repo: 'YannikFroehlich/YFMirror', name: 'YFMirror', icon: 'icons/win-yfmirror.png', color: '#38bdf8',
+      summary: 'Android-Handy oder -Tablet per USB oder WLAN auf dem PC anzeigen und steuern.', link: 'https://github.com/YannikFroehlich/YFMirror', needs: 'Windows 10 oder 11',
+      description: 'Spiegelt Bild und Ton von Android-Geräten auf den PC und steuert sie mit Maus und Tastatur, per USB oder WLAN. Mit Profilen pro Gerät, einzelnen Apps in eigenem Fenster und der Handykamera als Bildquelle. Basiert auf scrcpy; auf dem Gerät muss nur USB-Debugging aktiviert sein.' },
   ];
   let windows = {};
   let privateWindows = {};
