@@ -476,7 +476,7 @@
       ['Quellcode', `<a class="yf-link" href="https://github.com/${esc(w.repo)}">GitHub ↗</a>`],
       !w.link.startsWith('https://github.com/') && ['Projekt', `<a class="yf-link" href="${esc(w.link)}">${esc(w.link.replace(/^https:\/\//, ''))} ↗</a>`],
     ].filter(Boolean);
-    return `<a class="yf-back st-back yf-rise" style="--i:1" href="#/"><svg class="st-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>${win ? 'Alle Programme' : 'Alle Apps'}</span></a>
+    return `<a class="yf-back yf-rise" style="--i:1" href="#/">${win ? 'Alle Programme' : 'Alle Apps'}</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(w.icon)}" alt="">
         <div><h1>${esc(w.name)}</h1><p class="yf-sub">${esc(w.summary)}</p></div>
@@ -652,7 +652,7 @@
     // Plain text from the metadata: blank lines are paragraphs, https URLs become links
     const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${linkify(p.trim())}</p>`).join('');
     const perms = permissions(v.manifest);
-    return `<a class="yf-back st-back yf-rise" style="--i:1" href="#/"><svg class="st-back-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg><span>Alle Apps</span></a>
+    return `<a class="yf-back yf-rise" style="--i:1" href="#/">Alle Apps</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(app.icon)}" alt="">
         <div>
