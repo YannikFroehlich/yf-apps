@@ -255,8 +255,16 @@ a.yf-chip:hover { background: var(--yf-text); color: var(--yf-bg); }
 .yf-prose hr { margin: 2.5em 0; border: 0; border-top: 1px solid var(--yf-line); }
 .yf-prose :is(th, td) { padding: 8px 10px; border-bottom: 1px solid var(--yf-line); text-align: left; }
 .yf-prose table { width: 100%; border-collapse: collapse; font-size: 15px; }
-.yf-back { display: inline-flex; gap: 8px; margin-top: 48px; color: var(--yf-muted); font-size: 14px; transition: color .3s, gap .4s var(--yf-ease); }
-.yf-back:hover { color: var(--yf-text); gap: 12px; }
+/* Zurück-Button: <a class="yf-back" href="…">Alle Apps</a>, der Pfeil kommt aus dem CSS. .yf-arr-left: nur der Pfeil vor einem Text */
+.yf-back { display: inline-flex; align-items: center; gap: 7px; margin-top: 48px; padding: 7px 14px 7px 11px; border-radius: 999px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 72%, transparent); color: var(--yf-muted); font-size: 13.5px; font-weight: 500; text-decoration: none; transition: color .25s, border-color .25s, background-color .25s, transform .2s var(--yf-ease); }
+.yf-back:hover { color: var(--yf-text); border-color: var(--yf-line-2); background: var(--yf-surface); }
+.yf-back:active { transform: scale(.97); }
+:is(.yf-back, .yf-arr-left)::before {
+  --arr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E") center / contain no-repeat;
+  content: ''; flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--arr); mask: var(--arr); transition: transform .25s var(--yf-ease);
+}
+.yf-arr-left { display: inline-flex; align-items: center; gap: 5px; }
+.yf-back:hover::before { transform: translateX(-2px); }
 
 /* ---------- 8. Fußzeile ---------- */
 .yf-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin: 72px 0 48px; padding-top: 20px; border-top: 1px solid var(--yf-line); color: var(--yf-faint); font-size: 13px; }

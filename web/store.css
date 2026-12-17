@@ -274,12 +274,6 @@ body.ptr-result .st-ptr-pill { animation: st-nod .48s cubic-bezier(.34, 1.56, .6
 .st-search input::placeholder { color: var(--yf-faint); }
 .st-cats { flex: none; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 
-/* Back button in app detail view (YFSRV-7) */
-.st-back { align-items: center; gap: 7px; padding: 7px 14px 7px 11px; border-radius: 999px; border: 1px solid var(--yf-line); background: color-mix(in srgb, var(--yf-surface) 72%, transparent); color: var(--yf-muted); font-size: 13.5px; font-weight: 500; text-decoration: none; transition: color .25s, border-color .25s, background-color .25s, transform .2s var(--yf-ease); }
-.st-back:hover { color: var(--yf-text); border-color: var(--yf-line-2); background: var(--yf-surface); gap: 7px; }
-.st-back:active { transform: scale(.97); }
-.st-back-icon { width: 16px; height: 16px; flex: none; transition: transform .25s var(--yf-ease); }
-.st-back:hover .st-back-icon { transform: translateX(-2px); }
 .st-none { grid-column: 1 / -1; padding: 24px 0; }
 .st-h2-apps + .st-find { margin-top: 0; }
 
