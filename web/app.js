@@ -144,9 +144,12 @@
   const root = document.documentElement;
   document.body.classList.toggle('is-app', !!native);
   document.body.classList.toggle('is-win', !!win);
+  // Google Analytics (yf-analytics.js runs after this file) only on the website, not in the Android app or YFAppCenter
+  if (native || win) document.querySelector('script[data-id]')?.removeAttribute('data-id');
 
   // Web login for the private/develop repo (Android app uses native.account/login/logout instead)
   const WEB_AUTH_KEY = 'yfstore.private';
+  const LOGIN_OPEN_KEY = 'yfstore.login';
   let webAuth = (() => { try { return JSON.parse(localStorage.getItem(WEB_AUTH_KEY) || 'null'); } catch { return null; } })();
   let webLoginError = null;
   const privateBlobs = new Map(); // url -> objectURL for private icons/screenshots in web mode
@@ -789,6 +792,12 @@
 
   function openPop(kind) {
     if ((kind !== 'login' && !native) || pop.open || shown) return;
+    if (kind === 'login' && !native) {
+      // Google Analytics must not share the page with the password: this key blocks it (data-skip in index.html),
+      // and if it is already loaded, the page reloads without it and opens the login again.
+      localStorage.setItem(LOGIN_OPEN_KEY, '1');
+      if (window.gtag) { sessionStorage.setItem(LOGIN_OPEN_KEY, '1'); location.reload(); return; }
+    }
     popKind = kind;
     popHtml = '';
     popShown = true;
@@ -799,7 +808,7 @@
 
   pop.addEventListener('click', (e) => { if (e.target === pop && popShown) history.back(); }); // tap beside the panel
   pop.addEventListener('cancel', (e) => { e.preventDefault(); if (popShown) history.back(); });
-  addEventListener('popstate', () => { if (popShown) { popShown = false; pop.close(); } });
+  addEventListener('popstate', () => { if (popShown) { popShown = false; pop.close(); localStorage.removeItem(LOGIN_OPEN_KEY); } });
   document.querySelectorAll('[data-pop]').forEach((b) => b.addEventListener('click', () => openPop(b.dataset.pop)));
 
   const onClick = (e) => {
@@ -874,6 +883,8 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
     el.addEventListener('change', onChange);
   }
   addEventListener('hashchange', render);
+  localStorage.removeItem(LOGIN_OPEN_KEY); // left over when the page was closed with the login open
+  if (sessionStorage.getItem(LOGIN_OPEN_KEY)) { sessionStorage.removeItem(LOGIN_OPEN_KEY); openPop('login'); }
 
   // Pull to refresh (app only). The page sinks back and blurs while a frosted glass pill drops in from the top;
   // four app-colored dots spread out into a row, lit by a glow in the app colors. Released past the trigger point,
