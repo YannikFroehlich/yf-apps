@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="store.css">
 <script src="yfserver/yfserver.js"></script>
 <script src="app.js" defer></script>
+<!-- After app.js, which takes the data-id away inside the app shells. Loads nothing while a private login is stored or being entered. -->
+<script src="yfserver/yf-analytics.js" data-id="G-JMYPMJ56SB" data-privacy="datenschutz.html" data-path="/" data-skip="^yfstore\.(private|login)$" defer></script>
 </head>
 <body class="yf-page">
 <div class="yf-wrap">
@@ -36,7 +38,7 @@
 
   <footer class="yf-foot">
     <span>Apps aus <a href="https://repo.yfserver.de/repo/index-v2.json">repo.yfserver.de</a>, signiert</span>
-    <span style="display: flex; gap: 18px; flex-wrap: wrap"><a href="https://yfserver.de/changelog/">Neue Versionen</a><a href="https://yfserver.de/changelog.xml">RSS</a><a href="https://yfserver.de">yfserver.de</a><a href="https://my.yfserver.de">my.yfserver.de</a></span>
+    <span style="display: flex; gap: 18px; flex-wrap: wrap"><a href="https://yfserver.de/changelog/">Neue Versionen</a><a href="https://yfserver.de/changelog.xml">RSS</a><a class="st-web" href="https://yfserver.de/impressum/">Impressum</a><a class="st-web" href="datenschutz.html">Datenschutz</a><button class="st-web" type="button" data-yf-consent>Cookie-Einstellungen</button><a href="https://yfserver.de">yfserver.de</a><a href="https://my.yfserver.de">my.yfserver.de</a></span>
   </footer>
 </div>
 </body>
