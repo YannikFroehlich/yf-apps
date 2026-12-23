@@ -1,4 +1,4 @@
-# Windows apps listed on apps.yfserver.de and in the store section of YFAppCenter (they update themselves: Velopack, YFMirror with its own updater).
+# Windows apps listed on apps.yfserver.de and in the store section of YFAppCenter (they update themselves: Velopack, YFMirror with its own updater; Labryothek only through the store).
 # Per line: GitHub repository, a regex (no backslashes: it goes into a jq string, write [.] for a dot) for the installer
 # asset of its latest release, and the key the installer writes under HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall
 # (Velopack: the packId), which YFAppCenter reads to see whether and in which version the app is installed.
@@ -7,3 +7,4 @@ YannikFroehlich/YFRemote.Server   ^YFRemote-win-Setup-.*[.]exe$     YFRemote
 YannikFroehlich/YFTimeTracker     ^YFTimeTracker-win-Setup[.]exe$   YFTimeTracker
 YannikFroehlich/YFAppCenter       ^YFAppCenter-Setup[.]exe$         YFAppCenter
 YannikFroehlich/YFMirror          ^YFMirror-win64-Setup[.]exe$       YFMirror
+YannikFroehlich/Labryothek-Godot  ^Labryothek-Setup[.]exe$           Labryothek

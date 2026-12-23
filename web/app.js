@@ -23,7 +23,7 @@
   const REPO = 'https://repo.yfserver.de/repo';
   const PRIVATE_REPO = 'https://repo.yfserver.de/private/repo';
   const STORE_APP = 'de.yfserver.apps';
-  // Windows apps (they update themselves via Velopack; needs = SupportedOSPlatformVersion of the app). Version, size and installer come from repo/windows.json, written
+  // Windows apps (they update themselves via Velopack, except those with manual: true; needs = SupportedOSPlatformVersion of the app). Version, size and installer come from repo/windows.json, written
   // by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>. shots: [full image, thumbnail, caption];
   // own ones in web/screens/, the portfolio's on yfserver.de (portfolio() below).
   // Screenshots of a portfolio project: yfserver-blog public/screens/<slug>-<n>.webp with 800 px thumbnails <slug>-<n>-800.webp
@@ -80,6 +80,17 @@
     { id: 'yfmirror', repo: 'YannikFroehlich/YFMirror', name: 'YFMirror', icon: 'icons/win-yfmirror.png', color: '#38bdf8',
       summary: 'Android-Handy oder -Tablet per USB oder WLAN auf dem PC anzeigen und steuern.', link: 'https://github.com/YannikFroehlich/YFMirror', needs: 'Windows 10 oder 11',
       description: 'Spiegelt Bild und Ton von Android-Geräten auf den PC und steuert sie mit Maus und Tastatur, per USB oder WLAN. Mit Profilen pro Gerät, einzelnen Apps in eigenem Fenster und der Handykamera als Bildquelle. Basiert auf scrcpy; auf dem Gerät muss nur USB-Debugging aktiviert sein.' },
+    { id: 'labryothek', repo: 'YannikFroehlich/Labryothek-Godot', name: 'Labryothek', icon: 'icons/win-labryothek.png', color: '#d9a441', manual: true,
+      summary: 'Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.', link: 'https://yfserver.de/projects/labryothek/', needs: 'Windows 10 oder 11',
+      description: 'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Zufällige Labyrinthe in drei Schwierigkeiten, Schlüssel und Türen, eine Fackel, die herunterbrennt, Türme mit mehreren Etagen, ein Level-Editor und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.',
+      shots: portfolio('labryothek', [
+        'Der Geist jagt durch den Gang, am Bildrand läuft Tinte herein',
+        'Altarraum mit Kerzen, Porträts und dem Licht der Fackel',
+        'Turm: Blick von der Galerie hinunter in den Lesesaal',
+        'Fenster mit Blick auf Mond, Berge und Tannen',
+        'Level-Editor: eigene Labyrinthe mit Möbeln, Türen und Etagen bauen',
+        'Links die Spielfigur mit Fackel, rechts der Geist',
+      ]) },
   ];
   let windows = {};
   let privateWindows = {};
@@ -401,7 +412,7 @@
     return `<section class="st-hero">
         <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? '1 Update verfügbar' : `${ups} Updates verfügbar`}` : `<span class="yf-dot"></span>${list.length} Programme`}</p>
         <h1 class="yf-rise" style="--i:2">Programme.</h1>
-        <p class="yf-sub yf-rise" style="--i:3">Mit einem Klick installieren, danach aktualisieren sie sich selbst.</p>
+        <p class="yf-sub yf-rise" style="--i:3">Mit einem Klick installieren, danach aktualisieren sich die meisten selbst.</p>
       </section>
       ${windowsList()}`;
   }
@@ -461,7 +472,7 @@
     }).join('');
     if (win) return `<div class="yf-grid">${cards}</div>`;
     return `<h2 class="st-h2 st-h2-win">Für Windows</h2>
-      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer und aktualisieren sich danach selbst. Alle auf einmal: <a class="yf-link" href="https://github.com/YannikFroehlich/YFAppCenter">YFAppCenter</a> hat einen Store-Bereich.</p>
+      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer, danach aktualisieren sich die meisten selbst. Alle auf einmal: <a class="yf-link" href="https://github.com/YannikFroehlich/YFAppCenter">YFAppCenter</a> hat einen Store-Bereich.</p>
       <div class="yf-grid">${cards}</div>`;
   }
 
@@ -490,7 +501,7 @@
       ${shots ? `<div class="st-shots yf-rise" style="--i:4">${shots}</div>` : ''}
       <div class="st-body">
         <article class="yf-prose st-desc yf-rise" style="--i:4"><p>${linkify(w.description || w.summary)}</p>
-          <p class="yf-muted">Nach der ersten Installation aktualisiert sich ${esc(w.name)} selbst.</p></article>
+          <p class="yf-muted">${w.manual ? 'Neue Versionen gibt es hier und im Store von YFAppCenter.' : `Nach der ersten Installation aktualisiert sich ${esc(w.name)} selbst.`}</p></article>
         <dl class="st-facts yf-rise" style="--i:5">${facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('')}</dl>
       </div>`;
   }
