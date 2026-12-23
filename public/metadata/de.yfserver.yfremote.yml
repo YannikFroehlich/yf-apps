@@ -12,14 +12,22 @@ Description: |-
   mit YFRemote.Server und andere Android-Geräte mit dieser App. Das Handy steuert andere Geräte und lässt
   sich unter „Freigeben“ auch selbst von ihnen steuern.
 
-  Bildschirm: den PC live sehen und bedienen, mit Ton, Vollbild und Monitor-Auswahl; unter Windows auf
-  Wunsch auch Sperrbildschirm und Administrator-Fenster.
+  Bildschirm: den PC live sehen und bedienen, mit Ton, Mikrofon, Vollbild und Monitor-Auswahl; unter
+  Windows auf Wunsch auch Sperrbildschirm und Administrator-Fenster.
+
+  Zweiter Monitor und Zeichentablett (Beta, Windows): das Tablet erweitert den PC-Bildschirm, per USB-Kabel
+  mit bis zu 120 Hz, oder wird mit Stift zum Grafiktablett mit Druckstufen.
 
   Dateien und Zwischenablage: Zwischenablage abgleichen, Dateien in beide Richtungen schicken, aus jeder
   App an ein Gerät teilen.
 
-  Fernbedienung: Touchpad und Tastatur, Medienleiste, eigene Buttons und Makros, Lautstärkemixer,
-  Präsentationen, OBS und ein Timer zum Herunterfahren.
+  Fernbedienung: Touchpad und Tastatur, Medienleiste, eigene Buttons und Makros, Sprachbefehle,
+  Lautstärkemixer, Präsentationen, OBS und ein Timer zum Herunterfahren.
+
+  Widgets und Schnellkacheln: Medien, Schnellaktionen, PC-Status und eigene Buttons direkt auf dem
+  Startbildschirm.
+
+  Benachrichtigungen: Handy-Nachrichten am Windows-PC sehen und beantworten.
 
   Controller: virtueller Xbox-Controller für Spiele, bis zu vier Spieler; per Bluetooth auch als Gamepad.
 

@@ -32,12 +32,13 @@
   }
   const WINDOWS = [
     { id: 'yfremote', repo: 'YannikFroehlich/YFRemote.Server', name: 'YFRemote', icon: 'icons/win-yfremote.png', color: '#6366f1',
-      summary: 'Der Server zur App: Handy oder Tablet als Fernbedienung, Touchpad und Controller für den PC.', link: 'https://yfserver.de/projects/yfremote/', needs: 'Windows 10 (1809) oder 11',
-      description: 'Macht Handy oder Tablet zur Fernbedienung für den PC: Touchpad, Tastatur, Bildschirm, Controller, OBS und mehr, im Browser oder per Android-App. Der Server läuft im Infobereich und ist nur im eigenen Netzwerk erreichbar.',
+      summary: 'Der Server zur App: Handy oder Tablet als Fernbedienung, Touchpad, Controller und zweiter Monitor für den PC.', link: 'https://yfserver.de/projects/yfremote/', needs: 'Windows 10 (1809) oder 11',
+      description: 'Macht Handy oder Tablet zur Fernbedienung für den PC: Touchpad, Tastatur, Bildschirm, Controller, OBS und mehr, im Browser oder per Android-App. Ein Tablet dient auf Wunsch auch als zweiter Monitor oder Zeichentablett (Beta). Das Fenster steuert umgekehrt andere Geräte mit YFRemote. Der Server läuft im Infobereich, Zugriff bekommen nur gekoppelte Geräte.',
       shots: [
-        ['screens/yfremote-desktop-1.webp', 'screens/yfremote-desktop-1.webp', 'Windows: andere Geräte fernsteuern, gekoppelte und im Netzwerk gefundene Geräte'],
-        ['screens/yfremote-desktop-2.webp', 'screens/yfremote-desktop-2.webp', 'Windows: Adresse dieses PCs, neues Gerät per PIN oder QR-Code koppeln, Zugriff pro Gerät'],
-        ['screens/yfremote-desktop-3.webp', 'screens/yfremote-desktop-3.webp', 'Windows: Einstellungen für HTTPS, Autostart, Sperrbildschirm und Benachrichtigungen'],
+        ['screens/yfremote-desktop-1.webp', 'screens/yfremote-desktop-1.webp', 'Windows: andere Geräte fernsteuern, gespeicherte und im Netzwerk gefundene Geräte'],
+        ['screens/yfremote-desktop-2.webp', 'screens/yfremote-desktop-2.webp', 'Windows: Adresse dieses PCs, neues Gerät per PIN oder QR-Code koppeln, gekoppelte Geräte'],
+        ['screens/yfremote-desktop-3.webp', 'screens/yfremote-desktop-3.webp', 'Windows: Einstellungen für HTTPS, Autostart, Sperrbildschirm und Updates'],
+        ['screens/yfremote-desktop-4.webp', 'screens/yfremote-desktop-4.webp', 'Windows: jede Meldung einzeln ein- und ausschalten'],
         ...portfolio('yfremote', [
         'Android-App mit gefundenen PCs, Fernbedienung mit Medienleiste und Touchpad',
         'Bildschirmansicht des PCs, virtuelle Tastatur und Live-Werte von CPU, GPU, RAM und Netzwerk',
@@ -48,6 +49,7 @@
         'Einstellungen: Maus und Scrollen, Tabs ein- und ausblenden, Layout-Profile',
         'Drei Stile für dieselbe Oberfläche: Standard, Futuristisch, Minimalistisch',
         'Android-App: das Handy selbst fernsteuern lassen, Bluetooth-Controller, Verbindungsmenü',
+        'Zweiter Monitor und Zeichentablett (Beta): Tablet als erweiterter Bildschirm oder Stift-Tablett für den PC',
       ])] },
     { id: 'yfremote-dev', repo: 'YannikFroehlich/YFRemote.Server', catalogKey: 'private:YannikFroehlich/YFRemote.Server', private: true,
       name: 'YFRemote Dev', icon: 'icons/win-yfremote.png', color: '#6366f1',
