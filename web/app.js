@@ -108,7 +108,7 @@
     'de.yfserver.notes': '#29b6f6',
     'com.yfroe.songquiz': '#f59e0b',
     'de.yfserver.stadttycoon': '#b45309',
-    'de.yfserver.blockypuzz': '#d4a95f',
+    'de.yfserver.blockypuzz': '#5b4fd6',
     'de.yfserver.stackyup': '#8b5cf6',
     [STORE_APP]: '#22c55e',
   };
