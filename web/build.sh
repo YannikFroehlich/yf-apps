@@ -3,8 +3,12 @@
 # puts a content hash on the CSS/JS links, so a change needs no manual ?v= bump and no hard reload.
 set -eu
 rm -rf dist && cp -r web dist && rm dist/build.sh
+# Screenshots keep their name when they are replaced, and browsers cache them for 4 hours: new URL per deploy.
+s=$(echo "${CF_PAGES_COMMIT_SHA:-$(date +%s)}" | cut -c1-10)
+sed -i "s#\.webp\([\`']\)#.webp?v=$s\1#g" dist/app.js
+grep -q "\.webp?v=$s" dist/app.js || { echo "build.sh: no screenshot link versioned" >&2; exit 1; }
 for f in yfserver/yfserver.css yfserver/yfserver.js yfserver/yf-analytics.js store.css app.js; do
-  v=$(sha1sum "web/$f" | cut -c1-10)
+  v=$(sha1sum "dist/$f" | cut -c1-10)
   sed -i "s#\"$f\"#\"$f?v=$v\"#" dist/index.html dist/datenschutz.html
 done
 grep -o '?v=[0-9a-f]*' dist/index.html | wc -l | grep -qx 5 || { echo "build.sh: not all 5 links hashed" >&2; exit 1; }
