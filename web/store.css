@@ -174,8 +174,8 @@ html:has(dialog[open]) { overflow: hidden; } /* the page behind an open popup or
 .st-login .yf-sub { font-size: 14.5px; margin-top: 8px; }
 .st-login .yf-btn { margin-top: 14px; }
 .st-pop .yf-notice { margin-top: 12px; }
+.yf-chip { min-height: 0; line-height: inherit; } /* version and repo chips stay compact, yf-components.css makes them 32px filter chips */
 .st-toggle { display: flex; align-items: flex-start; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--yf-line); cursor: pointer; }
-.st-toggle input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--yf-text); }
 .st-toggle > span { display: grid; gap: 2px; font-size: 14.5px; }
 .st-toggle .yf-muted { font-size: 13px; }
 .st-pop-body > .yf-small { margin: 18px 0 0; }
