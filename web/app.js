@@ -740,57 +740,7 @@
     lastRoute = route;
   }
 
-  // Screenshots open full screen in the page instead of the browser: swipe between them, tap or Back closes.
-  // The history entry makes Android's Back (WebView goBack) close the viewer instead of leaving the page.
-  const zoom = document.createElement('dialog');
-  zoom.className = 'st-zoom';
-  document.body.append(zoom);
-  // shown: the viewer owns a history entry. Cleared as soon as closing starts, so a second tap during the
-  // close animation does not go back once more (that left the detail page). Taps during the opening
-  // animation are ignored too, so a double tap on a thumbnail opens the viewer instead of closing it again.
-  let shown = false;
-  zoom.addEventListener('click', () => {
-    if (shown && !zoom.getAnimations().some((a) => a.playState === 'running')) history.back();
-  });
-  zoom.addEventListener('cancel', (e) => { e.preventDefault(); if (shown) history.back(); });
-  addEventListener('popstate', () => shown && closeZoom());
-  let thumbs = [];
-
-  // The big image grows out of its thumbnail (and shrinks back into it), the backdrop fades.
-  function fly(img, thumb, back) {
-    const a = thumb.getBoundingClientRect(), b = img.getBoundingClientRect();
-    const s = a.width / b.width;
-    const frames = [{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${s})`, borderRadius: `${14 / s}px` }, { transform: 'none', borderRadius: '18px' }];
-    const opts = { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420, easing: 'cubic-bezier(.22, 1, .36, 1)', direction: back ? 'reverse' : 'normal', fill: 'both' };
-    zoom.animate([{ backgroundColor: 'rgb(0 0 0 / 0)' }, {}], opts);
-    return img.animate(frames, opts).finished;
-  }
-
-  async function openZoom(i) {
-    if (shown || zoom.open) return;
-    shown = true;
-    zoom.innerHTML = thumbs.map((t) => `<div><img src="${esc(t.src)}" alt="Screenshot"></div>`).join('');
-    const img = zoom.children[i].firstChild;
-    await img.decode().catch(() => {});
-    history.pushState(null, '');
-    zoom.showModal();
-    zoom.scrollLeft = i * zoom.clientWidth;
-    thumbs[i].style.visibility = 'hidden';
-    await fly(img, thumbs[i]);
-  }
-
-  async function closeZoom() {
-    shown = false;
-    const i = Math.round(zoom.scrollLeft / zoom.clientWidth);
-    thumbs.forEach((t, j) => { t.style.visibility = j === i ? 'hidden' : ''; });
-    thumbs[i].scrollIntoView({ block: 'nearest', inline: 'nearest' }); // swiped to another shot: bring its thumbnail into view first
-    await fly(zoom.children[i].firstChild, thumbs[i], true);
-    zoom.close();
-    zoom.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-    thumbs[i].style.visibility = '';
-  }
-
-  // Login and settings popups (app only). Like the viewer they own a history entry, so Back closes them.
+  // Login and settings popups (app only). Like the large view of the screenshots they own a history entry, so Back closes them.
   // While a dialog is open the page behind it does not scroll (store.css).
   const pop = document.createElement('dialog');
   pop.className = 'st-pop';
@@ -805,7 +755,7 @@
   }
 
   function openPop(kind) {
-    if ((kind !== 'login' && !native) || pop.open || shown) return;
+    if ((kind !== 'login' && !native) || pop.open) return;
     if (kind === 'login' && !native) {
       // Google Analytics must not share the page with the password: this key blocks it (data-skip in index.html),
       // and if it is already loaded, the page reloads without it and opens the login again.
@@ -829,8 +779,9 @@
     const shot = e.target.closest('.st-shots a');
     if (shot) {
       e.preventDefault();
-      thumbs = [...shot.parentElement.querySelectorAll('img')];
-      openZoom(thumbs.indexOf(shot.querySelector('img')));
+      const all = [...shot.parentElement.querySelectorAll('a')];
+      // The app shells have no tabs and no downloads
+      YFLightbox.open(all.map((a) => ({ src: a.href, caption: a.firstElementChild.title })), all.indexOf(shot), { files: !native && !win });
       return;
     }
     const b = e.target.closest('[data-act]');
