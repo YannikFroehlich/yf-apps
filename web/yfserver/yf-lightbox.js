@@ -5,7 +5,7 @@
  *   YFLightbox.open([{ src, caption }, …], index, { files: false })   // files: false = no download / new tab (app shells)
  *
  * Which image it is ("1 / 6") stands at the top left, the caption below the image. Language from <html lang>.
- * Zoom: buttons, wheel, pinch, double-click, + − 0 1; drag to pan. Browse: arrows, ← →, swipe. Back (Android) closes it.
+ * Zoom: buttons, Ctrl + wheel, pinch, double-click, + − 0 1. Zoomed in: drag or wheel to pan (Shift: sideways). Browse: arrows, ← →, swipe. Back (Android) closes it.
  * Zoom and pan are a transform on the fitted image (scale 1 = fitted); the shown level is relative to its own pixels.
  */
 (() => {
@@ -140,8 +140,13 @@
     img.addEventListener('dblclick', (e) => zoom(scale > 1 ? 1 : Math.max(2.5, full()), e, true));
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      zoom(scale * Math.exp(-d * (e.ctrlKey ? 0.01 : 0.002)), e); // ctrl: a pinch on a trackpad, in much smaller steps
+      const unit = e.deltaMode === 1 ? 16 : 1;
+      let [dx, dy] = [e.deltaX * unit, e.deltaY * unit];
+      // A pinch on a trackpad also comes with ctrlKey, in much smaller steps than a wheel: hence the limit
+      if (e.ctrlKey) return zoom(scale * Math.exp(-Math.min(25, Math.max(-25, dy)) * 0.01), e);
+      if (e.shiftKey && !dx) [dx, dy] = [dy, 0]; // Chrome swaps them itself, Firefox does not
+      [x, y] = [x - dx, y - dy];
+      apply();
     }, { passive: false });
     dlg.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
