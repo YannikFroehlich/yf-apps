@@ -82,13 +82,13 @@
       description: 'Spiegelt Bild und Ton von Android-Geräten auf den PC und steuert sie mit Maus und Tastatur, per USB oder WLAN. Mit Profilen pro Gerät, einzelnen Apps in eigenem Fenster und der Handykamera als Bildquelle. Basiert auf scrcpy; auf dem Gerät muss nur USB-Debugging aktiviert sein.' },
     { id: 'labryothek', repo: 'YannikFroehlich/Labryothek-Godot', name: 'Labryothek', icon: 'icons/win-labryothek.png', color: '#d9a441', manual: true,
       summary: 'Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.', link: 'https://yfserver.de/projects/labryothek/', needs: 'Windows 10 oder 11',
-      description: 'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Zufällige Labyrinthe in drei Schwierigkeiten, Schlüssel und Türen, eine Fackel, die herunterbrennt, Türme mit mehreren Etagen, ein Level-Editor und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.',
+      description: 'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.',
       shots: portfolio('labryothek', [
+        'Kaminzimmer mit Ledersessel und einer verschlossenen Tür',
         'Der Geist jagt durch den Gang, am Bildrand läuft Tinte herein',
-        'Altarraum mit Kerzen, Porträts und dem Licht der Fackel',
-        'Turm: Blick von der Galerie hinunter in den Lesesaal',
-        'Fenster mit Blick auf Mond, Berge und Tannen',
-        'Level-Editor: eigene Labyrinthe mit Möbeln, Türen und Etagen bauen',
+        'Mondlicht fällt durch ein Fenster in einen langen Büchergang',
+        'Archiv mit Schriftrollen, Karten und Kronleuchter',
+        'Lesezimmer mit Globus, Leiter und Spinnweben',
         'Links die Spielfigur mit Fackel, rechts der Geist',
       ]) },
   ];
