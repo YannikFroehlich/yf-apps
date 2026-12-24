@@ -571,7 +571,7 @@
 
   function settingsPanel() {
     const set = JSON.parse(native.settings());
-    const toggle = (key, title, hint) => `<label class="st-toggle"><input type="checkbox" data-set="${key}"${set[key] ? ' checked' : ''}>
+    const toggle = (key, title, hint) => `<label class="yf-switch st-toggle"><input type="checkbox" role="switch" data-set="${key}"${set[key] ? ' checked' : ''}>
         <span><b>${title}</b><span class="yf-muted">${hint}</span></span></label>`;
     return popHead('Einstellungen')
       + toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')
