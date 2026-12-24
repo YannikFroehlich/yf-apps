@@ -1,0 +1,17 @@
+Categories:
+  - Office
+License: Proprietary
+AuthorName: Yannik Fröhlich
+WebSite: https://lunora.yfserver.de
+SourceCode: https://github.com/YannikFroehlich/Lunora
+IssueTracker: https://github.com/YannikFroehlich/Lunora/issues
+Name: Lunora
+Summary: "Dein Dashboard mit Widgets für Einkaufszettel und Aufgaben"
+Description: |-
+  Lunora als App: Dashboard, Aufgaben und Tickets, Kalender, Notizen, Nachrichten, Wetter und viele kleine Werkzeuge.
+
+  Widgets: Der Einkaufszettel und die offenen Aufgaben liegen direkt auf dem Startbildschirm und lassen sich dort abhaken, auch ohne Netz. Gesendet wird, sobald wieder eine Verbindung da ist.
+
+  Teilen: Text und Links aus anderen Apps landen über „Teilen“ in Lunora.
+
+  Angemeldet wird mit dem yfserver-Konto über den Browser des Handys. Push-Benachrichtigungen gibt es in der App noch nicht. Ab Android 12.

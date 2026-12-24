@@ -110,6 +110,7 @@
     'de.yfserver.stadttycoon': '#b45309',
     'de.yfserver.blockypuzz': '#5b4fd6',
     'de.yfserver.stackyup': '#8b5cf6',
+    'de.yfserver.lunora': '#c2a276',
     [STORE_APP]: '#22c55e',
   };
   // Android permissions in plain words; several technical ones share a label. null = internal, not shown.
@@ -123,7 +124,7 @@
     [/^android\.permission\.RECEIVE_BOOT_COMPLETED$/, 'Beim Gerätestart starten'],
     [/^android\.permission\.VIBRATE$/, 'Vibration'],
     [/^android\.permission\.BLUETOOTH/, 'Bluetooth'],
-    [/^android\.permission\.RECORD_AUDIO$/, 'Mikrofon'],
+    [/^android\.permission\.(RECORD_AUDIO|MODIFY_AUDIO_SETTINGS)$/, 'Mikrofon'],
     [/^android\.permission\.CAMERA$/, 'Kamera'],
     [/^android\.permission\.(ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION)$/, 'Standort'],
     [/^android\.permission\.(READ|WRITE)_EXTERNAL_STORAGE$|^android\.permission\.READ_MEDIA_/, 'Fotos und Dateien'],
