@@ -1,7 +1,7 @@
 // YFAppstore: the store UI. The same files run in the browser (apps.yfserver.de, public repo only, APK download)
 // and inside the Android app "YFAppstore", which shows them in a WebView and provides window.YFNative:
-//   YFNative.repos()      -> JSON [{id, base, index, notes}], both repos, index already verified against the repo key,
-//     notes = changelogs.json {pkg: {versionCode: text}} ("Was ist neu", not signed, may be {})
+//   YFNative.repos()      -> JSON [{id, base, index, notes, notesEn}], both repos, index already verified against the repo key,
+//     notes = changelogs.json {pkg: {versionCode: text}} ("Was ist neu", not signed, may be {}), notesEn = changelogs-en.json
 //   YFNative.installed()  -> JSON {packageName: versionCode} of the store's apps that are installed
 //   YFNative.install(pkg) / YFNative.open(pkg) / YFNative.check() (look for new versions now)
 //   YFNative.installVersion(pkg, String(versionCode)): an older version (uninstalls a newer one first, Android asks;
@@ -20,6 +20,7 @@
 // the installer from windows.json, check its SHA-256, run it silently) and {act: 'open', repo}; YFAppCenter answers
 // with {installed: {repo: version}} and {repo, progress: 0..1 | 'install' | null, error?}.
 (() => {
+  const { lang: LANG, t, site } = window.YFI18n; // i18n.js: German texts are the keys
   const REPO = 'https://repo.yfserver.de/repo';
   const PRIVATE_REPO = 'https://repo.yfserver.de/private/repo';
   const STORE_APP = 'de.yfserver.apps';
@@ -189,11 +190,11 @@
     if (!webAuth?.token) return;
     const orig = btn.innerHTML;
     btn.disabled = true;
-    btn.textContent = 'Lädt …';
+    btn.textContent = t('Lädt …');
     try {
       const r = await fetch(url, { headers: { Authorization: `Basic ${webAuth.token}` } });
       if (r.status === 401) {
-        webLoginError = 'Anmeldung abgelaufen – bitte erneut anmelden.';
+        webLoginError = t('Anmeldung abgelaufen – bitte erneut anmelden.');
         webAuth = null;
         localStorage.removeItem(WEB_AUTH_KEY);
         render();
@@ -209,13 +210,13 @@
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch {
-      alert('Download fehlgeschlagen.');
+      alert(t('Download fehlgeschlagen.'));
     } finally {
       btn.disabled = false;
       btn.innerHTML = orig;
     }
   }
-  const repoChip = (app) => (app.repo === 'private' ? `<span class="yf-chip">${app.pkg.endsWith('.dev') ? 'develop' : 'privat'}</span>` : '');
+  const repoChip = (app) => (app.repo === 'private' ? `<span class="yf-chip">${app.pkg.endsWith('.dev') ? 'develop' : t('privat')}</span>` : '');
 
   let apps = null;      // null = loading, [] = empty
   let failed = false;
@@ -228,13 +229,13 @@
   const CATEGORIES = { Games: 'Spiele', Graphics: 'Grafik', Office: 'Büro', System: 'System' };
 
   // ---------- data ----------
-  const pick = (o) => o && (o.de ?? o['de-DE'] ?? o['en-US'] ?? Object.values(o)[0]);
+  const pick = (o) => o && ((LANG === 'en' ? o['en-US'] ?? o.en : o.de ?? o['de-DE']) ?? o['en-US'] ?? Object.values(o)[0]);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // Downloads of one version, or of all versions of an app
   const dl = (pkg, code) => (code == null ? Object.values(downloads[pkg] || {}).reduce((a, b) => a + b, 0) : downloads[pkg]?.[code] || 0);
-  const count = (n) => `${n} ${n === 1 ? 'Download' : 'Downloads'}`;
-  const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', ',')} MB`;
-  const date = (ms) => new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
+  const count = (n) => { const text = `${n} ${n === 1 ? 'Download' : 'Downloads'}`; return LANG === 'en' ? text.toLowerCase() : text; };
+  const mb = (bytes) => `${(bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0).replace('.', LANG === 'en' ? '.' : ',')} MB`;
+  const date = (ms) => new Intl.DateTimeFormat(LANG === 'en' ? 'en-GB' : 'de-DE', { day: 'numeric', month: 'short', year: 'numeric' }).format(ms);
   const android = (sdk) => {
     const key = Object.keys(ANDROID).map(Number).filter((k) => k <= sdk).pop();
     return key ? `Android ${ANDROID[key]}+` : '';
@@ -242,7 +243,8 @@
 
   function toApps(repos) {
     const list = [];
-    for (const { id, base, index, notes = {} } of repos) {
+    for (const { id, base, index, notes: de = {}, notesEn } of repos) {
+      const notes = (LANG === 'en' && notesEn) || de; // notesEn: only from the Android app (Repos.reposJson)
       for (const [pkg, { metadata: m, versions }] of Object.entries(index.packages || {})) {
         const vs = Object.values(versions).sort((a, b) => b.manifest.versionCode - a.manifest.versionCode)
           .map((v) => ({ ...v, notes: notes[pkg]?.[v.manifest.versionCode] || pick(v.whatsNew) || '' }));
@@ -261,6 +263,7 @@
     return list.sort((a, b) => (a.pkg === STORE_APP) - (b.pkg === STORE_APP) || b.updated - a.updated);
   }
 
+  const NOTES = LANG === 'en' ? 'changelogs-en.json' : 'changelogs.json';
   async function load() {
     failed = false;
     // Download counts are optional decoration: never block or fail the store on them
@@ -284,18 +287,18 @@
         const res = await fetch(`${REPO}/index-v2.json`, { cache: 'no-cache' });
         if (!res.ok) throw new Error(res.status);
         // Changelogs are optional: the store works without them
-        const notes = await fetch(`${REPO}/changelogs.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+        const notes = await fetch(`${REPO}/${NOTES}`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
         const repos = [{ id: 'public', base: REPO, index: await res.json(), notes }];
         if (webAuth?.token) {
           const auth = { Authorization: `Basic ${webAuth.token}` };
           const pres = await fetch(`${PRIVATE_REPO}/index-v2.json`, { cache: 'no-cache', headers: auth });
           if (pres.status === 401) {
-            webLoginError = 'Benutzername oder Passwort stimmt nicht.';
+            webLoginError = t('Benutzername oder Passwort stimmt nicht.');
             webAuth = null;
             localStorage.removeItem(WEB_AUTH_KEY);
           } else if (pres.ok) {
             webLoginError = null;
-            const pnotes = await fetch(`${PRIVATE_REPO}/changelogs.json`, { cache: 'no-cache', headers: auth })
+            const pnotes = await fetch(`${PRIVATE_REPO}/${NOTES}`, { cache: 'no-cache', headers: auth })
               .then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
             repos.push({ id: 'private', base: PRIVATE_REPO, index: await pres.json(), notes: pnotes });
           }
@@ -319,7 +322,7 @@
         privateWindows = await fetch(`${PRIVATE_REPO}/windows.json`, { cache: 'no-cache', headers: { Authorization: `Basic ${webAuth.token}` } })
           .then((r) => {
             if (r.status === 401) {
-              webLoginError = 'Benutzername oder Passwort stimmt nicht.';
+              webLoginError = t('Benutzername oder Passwort stimmt nicht.');
               webAuth = null;
               localStorage.removeItem(WEB_AUTH_KEY);
               return {};
@@ -338,28 +341,28 @@
   // ---------- state of an app (only in the Android app) ----------
   function state(app) {
     const have = installed[app.pkg];
-    if (busy[app.pkg] === 'confirm') return { key: 'busy', text: 'Wartet auf Bestätigung' };
-    if (busy[app.pkg] >= 1) return { key: 'busy', text: 'Installiert …' };
-    if (busy[app.pkg] != null) return { key: 'busy', text: `Lädt … ${Math.round(busy[app.pkg] * 100)} %` };
-    if (have == null) return { key: 'new', text: 'Nicht installiert', action: 'Installieren' };
-    if (conflicts.includes(app.pkg)) return { key: 'conflict', text: 'Andere Signatur · erst deinstallieren', action: 'Deinstallieren' };
+    if (busy[app.pkg] === 'confirm') return { key: 'busy', text: t('Wartet auf Bestätigung') };
+    if (busy[app.pkg] >= 1) return { key: 'busy', text: t('Installiert …') };
+    if (busy[app.pkg] != null) return { key: 'busy', text: t('Lädt … {0} %', Math.round(busy[app.pkg] * 100)) };
+    if (have == null) return { key: 'new', text: t('Nicht installiert'), action: t('Installieren') };
+    if (conflicts.includes(app.pkg)) return { key: 'conflict', text: t('Andere Signatur · erst deinstallieren'), action: t('Deinstallieren') };
     const name = (code) => app.versions.find((v) => v.manifest.versionCode === code)?.manifest.versionName || code;
-    if (held[app.pkg] != null && have < app.latest.manifest.versionCode) return { key: 'held', text: `Bei ${name(have)} geblieben`, action: 'Aktualisieren' };
-    if (have < app.latest.manifest.versionCode) return { key: 'update', text: `Update auf ${app.latest.manifest.versionName}`, action: 'Aktualisieren' };
-    return { key: 'ok', text: `Installiert · ${app.latest.manifest.versionName}`, action: 'Öffnen' };
+    if (held[app.pkg] != null && have < app.latest.manifest.versionCode) return { key: 'held', text: t('Bei {0} geblieben', name(have)), action: t('Aktualisieren') };
+    if (have < app.latest.manifest.versionCode) return { key: 'update', text: t('Update auf {0}', app.latest.manifest.versionName), action: t('Aktualisieren') };
+    return { key: 'ok', text: t('Installiert · {0}', app.latest.manifest.versionName), action: t('Öffnen') };
   }
 
   function actionButton(app, cls) {
     if (!native) {
       if (app.repo === 'private') {
         const fileName = `${app.pkg}_${app.latest.manifest.versionName}.apk`;
-        return `<button class="${cls}" type="button" data-act="web-download" data-url="${esc(app.base + app.latest.file.name)}" data-name="${esc(fileName)}">APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></button>`;
+        return `<button class="${cls}" type="button" data-act="web-download" data-url="${esc(app.base + app.latest.file.name)}" data-name="${esc(fileName)}">${t('APK herunterladen')} <span class="yf-faint">${mb(app.latest.file.size)}</span></button>`;
       }
-      return `<a class="${cls}" href="${esc(app.base + app.latest.file.name)}" download>APK herunterladen <span class="yf-faint">${mb(app.latest.file.size)}</span></a>`;
+      return `<a class="${cls}" href="${esc(app.base + app.latest.file.name)}" download>${t('APK herunterladen')} <span class="yf-faint">${mb(app.latest.file.size)}</span></a>`;
     }
     const s = state(app);
     // Waiting for Android's confirmation: tappable, so a cancelled or hidden confirm screen can be opened again
-    if (busy[app.pkg] === 'confirm') return `<button class="${cls} st-confirm" type="button" data-act="install" data-pkg="${esc(app.pkg)}">Bestätigen</button>`;
+    if (busy[app.pkg] === 'confirm') return `<button class="${cls} st-confirm" type="button" data-act="install" data-pkg="${esc(app.pkg)}">${t('Bestätigen')}</button>`;
     if (s.key === 'busy') {
       const p = typeof busy[app.pkg] === 'number' ? Math.max(0, Math.min(1, busy[app.pkg])) : 1;
       const installing = typeof busy[app.pkg] === 'number' && busy[app.pkg] >= 1;
@@ -375,8 +378,8 @@
   function overview() {
     if (win) return winOverview();
     if (failed) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1>
-      <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
-    if (!apps) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>
+      <p class="yf-notice yf-rise" style="--i:2">${t('Der Store ist gerade nicht erreichbar.')}<button class="yf-link st-retry" type="button" data-act="retry">${t('Erneut versuchen')}</button></p></section>`;
+    if (!apps) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Apps.</h1><p class="yf-sub yf-rise" style="--i:2">${t('Wird geladen …')}</p></section>
       <div class="yf-grid">${'<div class="st-skel"></div>'.repeat(4)}</div>`;
 
     const shown = apps.filter((a) => native || a.pkg !== STORE_APP);
@@ -384,36 +387,36 @@
     const newest = Math.max(...apps.map((a) => a.updated));
     const storeApp = !native && apps.find((a) => a.pkg === STORE_APP);
     const eyebrow = updates.length
-      ? `<span class="yf-dot is-warn"></span>${updates.length === 1 ? '1 Update verfügbar' : `${updates.length} Updates verfügbar`}`
-      : `<span class="yf-dot"></span>${shown.length} Apps · zuletzt aktualisiert ${date(newest)}`;
+      ? `<span class="yf-dot is-warn"></span>${updates.length === 1 ? t('1 Update verfügbar') : t('{0} Updates verfügbar', updates.length)}`
+      : `<span class="yf-dot"></span>${t('{0} Apps · zuletzt aktualisiert {1}', shown.length, date(newest))}`;
 
     return `<section class="st-hero">
         <p class="yf-eyebrow yf-rise" style="--i:1">${eyebrow}</p>
         <h1 class="yf-rise" style="--i:2">Apps.</h1>
-        <p class="yf-sub yf-rise" style="--i:3">${native ? 'Alles an einem Ort, Updates kommen von selbst.' : 'Meine Android-Apps, signiert und immer in der neuesten Version.'}</p>
-        ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>YFAppstore fürs Handy</b><span class="yf-muted">Alle Apps an einem Ort, Updates installieren sich von selbst.</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
+        <p class="yf-sub yf-rise" style="--i:3">${native ? t('Alles an einem Ort, Updates kommen von selbst.') : t('Meine Android-Apps, signiert und immer in der neuesten Version.')}</p>
+        ${storeApp ? `<div class="st-get yf-rise" style="--i:4"><img src="${esc(storeApp.icon)}" alt=""><div><b>${t('YFAppstore fürs Handy')}</b><span class="yf-muted">${t('Alle Apps an einem Ort, Updates installieren sich von selbst.')}</span></div>${actionButton(storeApp, 'yf-btn is-primary is-inline')}</div>` : ''}
       </section>
       ${updatesList(shown)}
-      ${native && pending(shown).length ? '<h2 class="st-h2 st-h2-apps yf-rise" style="--i:5">Alle Apps</h2>' : ''}
+      ${native && pending(shown).length ? '<h2 class="st-h2 st-h2-apps yf-rise" style="--i:5">' + t('Alle Apps') + '</h2>' : ''}
       ${finder(shown)}
-      <main class="yf-grid">${shown.filter(matches).map(card).join('') || '<p class="yf-muted st-none">Keine App gefunden.</p>'}</main>
+      <main class="yf-grid">${shown.filter(matches).map(card).join('') || `<p class="yf-muted st-none">${t('Keine App gefunden.')}</p>`}</main>
       ${!native && !query && !category ? windowsList() : ''}`;
   }
 
   // In YFAppCenter: only the Windows apps, with install state
   function winOverview() {
-    if (!winLoaded) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1><p class="yf-sub yf-rise" style="--i:2">Wird geladen …</p></section>`;
-    if (!Object.keys(windows).length) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">Programme.</h1>
-      <p class="yf-notice yf-rise" style="--i:2">Der Store ist gerade nicht erreichbar.<button class="yf-link st-retry" type="button" data-act="retry">Erneut versuchen</button></p></section>`;
+    if (!winLoaded) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">${t('Programme.')}</h1><p class="yf-sub yf-rise" style="--i:2">${t('Wird geladen …')}</p></section>`;
+    if (!Object.keys(windows).length) return `<section class="st-hero"><h1 class="yf-rise" style="--i:1">${t('Programme.')}</h1>
+      <p class="yf-notice yf-rise" style="--i:2">${t('Der Store ist gerade nicht erreichbar.')}<button class="yf-link st-retry" type="button" data-act="retry">${t('Erneut versuchen')}</button></p></section>`;
     const list = visibleWindows();
     const ups = list.filter((w) => {
       const k = winKey(w), r = winRelease(w);
       return w.repo !== SELF && winInstalled[k] && r && newer(r.version, winInstalled[k]);
     }).length;
     return `<section class="st-hero">
-        <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? '1 Update verfügbar' : `${ups} Updates verfügbar`}` : `<span class="yf-dot"></span>${list.length} Programme`}</p>
-        <h1 class="yf-rise" style="--i:2">Programme.</h1>
-        <p class="yf-sub yf-rise" style="--i:3">Mit einem Klick installieren, danach aktualisieren sich die meisten selbst.</p>
+        <p class="yf-eyebrow yf-rise" style="--i:1">${ups ? `<span class="yf-dot is-warn"></span>${ups === 1 ? t('1 Update verfügbar') : t('{0} Updates verfügbar', ups)}` : `<span class="yf-dot"></span>${t('{0} Programme', list.length)}`}</p>
+        <h1 class="yf-rise" style="--i:2">${t('Programme.')}</h1>
+        <p class="yf-sub yf-rise" style="--i:3">${t('Mit einem Klick installieren, danach aktualisieren sich die meisten selbst.')}</p>
       </section>
       ${windowsList()}`;
   }
@@ -440,15 +443,15 @@
     if (p != null) {
       const installing = p === 'install';
       const frac = installing ? 1 : Math.max(0, Math.min(1, Number(p) || 0));
-      const text = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+      const text = installing ? t('Installiert …') : t('Lädt … {0} %', Math.round(frac * 100));
       return { text, button: `<button class="yf-chip st-chip-act st-busy${installing ? ' st-installing' : ''}" type="button" disabled data-busy-repo="${esc(k)}" style="--p:${frac}"><span class="st-fill" aria-hidden="true"></span><span class="st-lbl">${installing ? '<span class="st-spin" aria-hidden="true"></span>' : ''}<span class="st-txt">${text}</span></span></button>` };
     }
-    if (!r) return { text: 'Download auf der Website', button: `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>` };
-    const error = winError[k] ? `Fehlgeschlagen: ${winError[k]}` : '';
-    if (w.repo === SELF) return { text: have ? `Installiert · ${have}` : 'Läuft gerade', button: '' };
-    if (!have) return { text: error || 'Nicht installiert', button: act('install', 'Installieren') };
-    if (newer(r.version, have)) return { text: error || `Update auf ${r.version}`, button: act('install', 'Aktualisieren'), update: true };
-    return { text: `Installiert · ${have}`, button: act('open', 'Öffnen') };
+    if (!r) return { text: t('Download auf der Website'), button: `<a class="yf-chip st-chip-act" href="${esc(site(w.link))}">Website ↗</a>` };
+    const error = winError[k] ? t('Fehlgeschlagen: {0}', winError[k]) : '';
+    if (w.repo === SELF) return { text: have ? t('Installiert · {0}', have) : t('Läuft gerade'), button: '' };
+    if (!have) return { text: error || t('Nicht installiert'), button: act('install', t('Installieren')) };
+    if (newer(r.version, have)) return { text: error || t('Update auf {0}', r.version), button: act('install', t('Aktualisieren')), update: true };
+    return { text: t('Installiert · {0}', have), button: act('open', t('Öffnen')) };
   }
 
   // Website: the Windows apps with the newest installer from windows.json. In YFAppCenter: install, update, open.
@@ -459,21 +462,21 @@
       const s = win ? winState(w, r) : null;
       const button = s ? s.button : r
         ? `<a class="yf-chip st-chip-act" href="${esc(r.url)}">Installer <span class="yf-faint">${mb(r.size)}</span></a>`
-        : `<a class="yf-chip st-chip-act" href="${esc(w.link)}">Website ↗</a>`;
+        : `<a class="yf-chip st-chip-act" href="${esc(site(w.link))}">Website ↗</a>`;
       const dot = s ? `<span class="yf-dot${s.update ? ' is-warn' : winInstalled[k] ? '' : ' st-off'}"></span>` : '';
       return `<article class="yf-app" style="--app: ${w.color}">
           <img src="${esc(w.icon)}" alt="">
-          <div><a class="yf-app-name" href="#/win/${esc(w.id)}">${esc(w.name)}</a><span class="yf-app-desc">${esc(w.summary)}</span></div>
+          <div><a class="yf-app-name" href="#/win/${esc(w.id)}">${esc(w.name)}</a><span class="yf-app-desc">${esc(t(w.summary))}</span></div>
           <span class="yf-app-go" aria-hidden="true">→</span>
           <div class="yf-app-foot">
-            <span class="yf-app-state">${dot}${s ? esc(s.text) : r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : 'Download auf der Website'}</span>
+            <span class="yf-app-state">${dot}${s ? esc(s.text) : r ? `${esc(r.version)} · ${date(Date.parse(r.date))}` : t('Download auf der Website')}</span>
             <span class="yf-spacer"></span>${w.private ? '<span class="yf-chip">develop</span>' : ''}${button}
           </div>
         </article>`;
     }).join('');
     if (win) return `<div class="yf-grid">${cards}</div>`;
-    return `<h2 class="st-h2 st-h2-win">Für Windows</h2>
-      <p class="yf-small yf-muted st-win-note">Installieren sich mit dem Installer, danach aktualisieren sich die meisten selbst. Alle auf einmal: <a class="yf-link" href="https://github.com/YannikFroehlich/YFAppCenter">YFAppCenter</a> hat einen Store-Bereich.</p>
+    return `<h2 class="st-h2 st-h2-win">${t('Für Windows')}</h2>
+      <p class="yf-small yf-muted st-win-note">${t('Installieren sich mit dem Installer, danach aktualisieren sich die meisten selbst. Alle auf einmal: {0} hat einen Store-Bereich.', '<a class="yf-link" href="https://github.com/YannikFroehlich/YFAppCenter">YFAppCenter</a>')}</p>
       <div class="yf-grid">${cards}</div>`;
   }
 
@@ -482,27 +485,27 @@
     const r = winRelease(w);
     const s = win ? winState(w, r) : null;
     const main = s ? s.button.replace('yf-chip st-chip-act', 'yf-btn is-primary is-inline')
-      : r ? `<a class="yf-btn is-primary is-inline" href="${esc(r.url)}">Installer herunterladen <span class="yf-faint">${mb(r.size)}</span></a>` : '';
-    const shots = (w.shots || []).map(([full, thumb, c]) => `<a href="${esc(full)}" target="_blank" rel="noopener"><img src="${esc(thumb)}" alt="${esc(c)}" title="${esc(c)}" loading="lazy"></a>`).join('');
+      : r ? `<a class="yf-btn is-primary is-inline" href="${esc(r.url)}">${t('Installer herunterladen')} <span class="yf-faint">${mb(r.size)}</span></a>` : '';
+    const shots = (w.shots || []).map(([full, thumb, c]) => [full, thumb, t(c)]).map(([full, thumb, c]) => `<a href="${esc(full)}" target="_blank" rel="noopener"><img src="${esc(thumb)}" alt="${esc(c)}" title="${esc(c)}" loading="lazy"></a>`).join('');
     const facts = [
       r && ['Version', esc(r.version)],
-      r && ['Größe', mb(r.size)],
-      r && ['Aktualisiert', date(Date.parse(r.date))],
-      ['Benötigt', `${esc(w.needs)}, 64 Bit`],
+      r && [t('Größe'), mb(r.size)],
+      r && [t('Aktualisiert'), date(Date.parse(r.date))],
+      [t('Benötigt'), t('{0}, 64 Bit', esc(t(w.needs)))],
       s && ['Status', esc(s.text)],
-      ['Quellcode', `<a class="yf-link" href="https://github.com/${esc(w.repo)}">GitHub ↗</a>`],
-      !w.link.startsWith('https://github.com/') && ['Projekt', `<a class="yf-link" href="${esc(w.link)}">${esc(w.link.replace(/^https:\/\//, ''))} ↗</a>`],
+      [t('Quellcode'), `<a class="yf-link" href="https://github.com/${esc(w.repo)}">GitHub ↗</a>`],
+      !w.link.startsWith('https://github.com/') && [t('Projekt'), `<a class="yf-link" href="${esc(site(w.link))}">${esc(site(w.link).replace(/^https:\/\//, ''))} ↗</a>`],
     ].filter(Boolean);
-    return `<a class="yf-back yf-rise" style="--i:1" href="#/">${win ? 'Alle Programme' : 'Alle Apps'}</a>
+    return `<a class="yf-back yf-rise" style="--i:1" href="#/">${win ? t('Alle Programme') : t('Alle Apps')}</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(w.icon)}" alt="">
-        <div><h1>${esc(w.name)}</h1><p class="yf-sub">${esc(w.summary)}</p></div>
+        <div><h1>${esc(w.name)}</h1><p class="yf-sub">${esc(t(w.summary))}</p></div>
       </section>
       <div class="st-actions yf-rise" style="--i:3">${main}<span class="yf-chip">Windows</span>${w.private ? '<span class="yf-chip">develop</span>' : ''}</div>
       ${shots ? `<div class="st-shots yf-rise" style="--i:4">${shots}</div>` : ''}
       <div class="st-body">
-        <article class="yf-prose st-desc yf-rise" style="--i:4"><p>${linkify(w.description || w.summary)}</p>
-          <p class="yf-muted">${w.manual ? 'Neue Versionen gibt es hier und im Store von YFAppCenter.' : `Nach der ersten Installation aktualisiert sich ${esc(w.name)} selbst.`}</p></article>
+        <article class="yf-prose st-desc yf-rise" style="--i:4"><p>${linkify(t(w.description || w.summary))}</p>
+          <p class="yf-muted">${w.manual ? t('Neue Versionen gibt es hier und im Store von YFAppCenter.') : t('Nach der ersten Installation aktualisiert sich {0} selbst.', esc(w.name))}</p></article>
         <dl class="st-facts yf-rise" style="--i:5">${facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('')}</dl>
       </div>`;
   }
@@ -512,12 +515,12 @@
   const matches = (a) => (!category || a.categories.includes(category))
     && fold(`${a.name} ${a.summary} ${a.description}`).includes(fold(query.trim()));
   function finder(list) {
-    const cats = [...new Set(list.flatMap((a) => a.categories))].sort((a, b) => (CATEGORIES[a] || a).localeCompare(CATEGORIES[b] || b, 'de'));
+    const cats = [...new Set(list.flatMap((a) => a.categories))].sort((a, b) => t(CATEGORIES[a] || a).localeCompare(t(CATEGORIES[b] || b), LANG));
     const seg = (key, text) => `<button type="button" class="${category === key ? 'is-on' : ''}" data-act="category" data-cat="${esc(key)}" aria-pressed="${category === key}">${esc(text)}</button>`;
     return `<div class="st-find yf-rise" style="--i:5">
         <label class="st-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input type="search" data-search value="${esc(query)}" placeholder="Apps durchsuchen" aria-label="Apps durchsuchen" autocomplete="off" enterkeyhint="search"></label>
-        ${cats.length > 1 ? `<div class="yf-seg st-cats">${seg('', 'Alle')}${cats.map((c) => seg(c, CATEGORIES[c] || c)).join('')}</div>` : ''}
+          <input type="search" data-search value="${esc(query)}" placeholder="${t('Apps durchsuchen')}" aria-label="${t('Apps durchsuchen')}" autocomplete="off" enterkeyhint="search"></label>
+        ${cats.length > 1 ? `<div class="yf-seg st-cats">${seg('', t('Alle'))}${cats.map((c) => seg(c, t(CATEGORIES[c] || c))).join('')}</div>` : ''}
       </div>`;
   }
 
@@ -529,7 +532,7 @@
     const vs = app.versions.filter((v) => v.manifest.versionCode > installed[app.pkg] && v.notes);
     if (!vs.length) return '';
     const body = vs.map((v) => (vs.length > 1 ? `<h4>${esc(v.manifest.versionName)}</h4>` : '') + notesHtml(v.notes)).join('');
-    return `<details class="st-notes st-up-notes"><summary>Was ist neu</summary><div class="yf-prose">${body}</div></details>`;
+    return `<details class="st-notes st-up-notes"><summary>${t('Was ist neu')}</summary><div class="yf-prose">${body}</div></details>`;
   }
 
   // App only: "Updates" box on the start page, one row per app with old -> new version and its own button
@@ -540,7 +543,7 @@
     const all = ups.filter((a) => busy[a.pkg] == null).length;
     return `<section class="st-updates yf-rise" style="--i:4">
         <div class="st-updates-head"><h2>Updates <span class="yf-faint">${ups.length}</span></h2>
-          ${all > 1 ? '<button class="yf-btn is-primary is-inline" type="button" data-act="update-all">Alle aktualisieren</button>' : ''}</div>
+          ${all > 1 ? `<button class="yf-btn is-primary is-inline" type="button" data-act="update-all">${t('Alle aktualisieren')}</button>` : ''}</div>
         ${ups.map((a) => `<div class="st-up${busy[a.pkg] != null ? ' is-busy' : ''}" data-card-pkg="${esc(a.pkg)}" style="--app: ${a.color}">
           <a href="#/${esc(a.pkg)}"><img src="${esc(a.icon)}" alt=""></a>
           <a class="st-up-text" href="#/${esc(a.pkg)}"><b>${esc(a.name)}</b>
@@ -552,21 +555,21 @@
 
   // Android app only: the popups behind the shield (login for the private repo) and gear (settings) icons
   const popHead = (title) => `<div class="st-pop-head"><h2>${title}</h2>
-      <button class="yf-icon-btn" type="button" data-act="close-pop" title="Schließen" aria-label="Schließen">
+      <button class="yf-icon-btn" type="button" data-act="close-pop" title="${t('Schließen')}" aria-label="${t('Schließen')}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 
   function loginPanel() {
     const acc = currentAccount();
-    return popHead('Private & Develop-Apps') + (acc.loggedIn
-      ? `<p class="st-line">Angemeldet als <b>${esc(acc.user)}</b>. Private &amp; Develop-Apps erscheinen in der Übersicht.
-          <button class="yf-link st-retry" type="button" data-act="logout">Abmelden</button></p>
+    return popHead(esc(t('Private & Develop-Apps'))) + (acc.loggedIn
+      ? `<p class="st-line">${esc(t('Angemeldet als {0}. Private & Develop-Apps erscheinen in der Übersicht.', '\u0000')).replace('\u0000', () => `<b>${esc(acc.user)}</b>`)}
+          <button class="yf-link st-retry" type="button" data-act="logout">${t('Abmelden')}</button></p>
          ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}`
       : `<form class="st-login" data-form="login" autocomplete="on">
-          <p class="yf-sub">Mit Benutzer und Passwort des privaten Repos anmelden, um Develop- und private Apps zu sehen.</p>
+          <p class="yf-sub">${t('Mit Benutzer und Passwort des privaten Repos anmelden, um Develop- und private Apps zu sehen.')}</p>
           ${acc.error ? `<p class="yf-notice">${esc(acc.error)}</p>` : ''}
-          <div class="yf-field"><label for="st-user">Benutzer</label><input id="st-user" name="user" autocomplete="username" autocapitalize="none" placeholder=" " required></div>
-          <div class="yf-field"><label for="st-pass">Passwort</label><input id="st-pass" name="pass" type="password" autocomplete="current-password" placeholder=" " required></div>
-          <button class="yf-btn is-primary" type="submit">Anmelden</button>
+          <div class="yf-field"><label for="st-user">${t('Benutzer')}</label><input id="st-user" name="user" autocomplete="username" autocapitalize="none" placeholder=" " required></div>
+          <div class="yf-field"><label for="st-pass">${t('Passwort')}</label><input id="st-pass" name="pass" type="password" autocomplete="current-password" placeholder=" " required></div>
+          <button class="yf-btn is-primary" type="submit">${t('Anmelden')}</button>
         </form>`);
   }
 
@@ -574,11 +577,11 @@
     const set = JSON.parse(native.settings());
     const toggle = (key, title, hint) => `<label class="yf-switch st-toggle"><input type="checkbox" role="switch" data-set="${key}"${set[key] ? ' checked' : ''}>
         <span><b>${title}</b><span class="yf-muted">${hint}</span></span></label>`;
-    return popHead('Einstellungen')
-      + toggle('autoUpdate', 'Updates automatisch installieren', set.silentPossible ? 'Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.' : 'Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.')
-      + toggle('wifiOnly', 'Nur im WLAN', 'Im Hintergrund nur über WLAN nach Updates suchen und laden.')
+    return popHead(t('Einstellungen'))
+      + toggle('autoUpdate', t('Updates automatisch installieren'), set.silentPossible ? t('Mit Fortschritt in der Benachrichtigung. Apps, die nicht über YFAppstore kamen, fragt Android einmal.') : t('Braucht Android 12; hier kommt stattdessen eine Benachrichtigung.'))
+      + toggle('wifiOnly', t('Nur im WLAN'), t('Im Hintergrund nur über WLAN nach Updates suchen und laden.'))
       + historyList()
-      + `<p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · sucht alle 30 Minuten nach Updates</p>`;
+      + `<p class="yf-small yf-faint">YFAppstore ${esc(set.version)} · ${t('sucht alle 30 Minuten nach Updates')}</p>`;
   }
 
   // Last installs and failures with their reason (YFNative.history, missing in older store versions)
@@ -587,11 +590,11 @@
     let list = [];
     try { list = JSON.parse(native.history() || '[]').reverse().slice(0, 10); } catch { return ''; }
     if (!list.length) return '';
-    const when = (t) => new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
-    return `<h3 class="st-hist-h">Verlauf</h3><ul class="st-hist">${list.map((h) => {
+    const when = (t) => new Date(t).toLocaleString(LANG === 'en' ? 'en-GB' : 'de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    return `<h3 class="st-hist-h">${t('Verlauf')}</h3><ul class="st-hist">${list.map((h) => {
       const app = (apps || []).find((a) => a.pkg === h.pkg);
       const ver = app?.versions.find((v) => v.manifest.versionCode === h.code)?.manifest.versionName || '';
-      const what = h.ok ? (h.auto ? 'automatisch aktualisiert' : 'installiert') : 'fehlgeschlagen';
+      const what = h.ok ? (h.auto ? t('automatisch aktualisiert') : t('installiert')) : t('fehlgeschlagen');
       return `<li><span class="yf-dot${h.ok ? '' : ' is-warn'}"></span><span><b>${esc(app?.name || h.pkg)} ${esc(ver)}</b> ${what}
         <span class="yf-faint">· ${when(h.t)}</span>${!h.ok && h.msg ? `<span class="yf-muted st-hist-msg">${esc(h.msg)}</span>` : ''}</span></li>`;
     }).join('')}</ul>`;
@@ -641,15 +644,15 @@
         act = `<button class="yf-chip st-chip-act" type="button" data-act="web-download" data-url="${esc(app.base + ver.file.name)}" data-name="${esc(fileName)}">APK</button>`;
       } else act = `<a class="yf-chip st-chip-act" href="${esc(app.base + ver.file.name)}" download>APK</a>`;
     }
-    else if (have === code) act = '<span class="yf-chip">installiert</span>';
+    else if (have === code) act = `<span class="yf-chip">${t('installiert')}</span>`;
     else if (i > 0 && app.pkg !== STORE_APP && typeof native.installVersion === 'function' && busy[app.pkg] == null) {
-      act = `<button class="yf-chip st-chip-act" type="button" data-act="install-version" data-pkg="${esc(app.pkg)}" data-code="${code}" data-name="${esc(ver.manifest.versionName)}">Diese installieren</button>`;
+      act = `<button class="yf-chip st-chip-act" type="button" data-act="install-version" data-pkg="${esc(app.pkg)}" data-code="${code}" data-name="${esc(ver.manifest.versionName)}">${t('Diese installieren')}</button>`;
     }
     return `<li class="yf-post st-ver">
         <span class="yf-post-t">${esc(ver.manifest.versionName)}</span>
         <span class="yf-post-d">${mb(ver.file.size)} · ${android(ver.manifest.usesSdk?.minSdkVersion)}${dl(app.pkg, ver.manifest.versionCode) ? ` · ${count(dl(app.pkg, ver.manifest.versionCode))}` : ''}</span>
         <time>${date(ver.added)}</time>
-        ${notes ? `<details class="st-notes"${i === 0 ? ' open' : ''}><summary>Was ist neu</summary><div class="yf-prose">${notesHtml(notes)}</div></details>` : ''}
+        ${notes ? `<details class="st-notes"${i === 0 ? ' open' : ''}><summary>${t('Was ist neu')}</summary><div class="yf-prose">${notesHtml(notes)}</div></details>` : ''}
         ${act ? `<div class="st-ver-act">${act}</div>` : ''}
       </li>`;
   }
@@ -658,18 +661,18 @@
     const v = app.latest;
     const facts = [
       ['Version', `${esc(v.manifest.versionName)} <span class="yf-faint">(${v.manifest.versionCode})</span>`],
-      ['Größe', mb(v.file.size)],
-      dl(app.pkg) && ['Downloads', String(dl(app.pkg)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')],
-      ['Aktualisiert', date(v.added)],
-      ['Benötigt', android(v.manifest.usesSdk?.minSdkVersion) || '–'],
-      ['Paket', `<code>${esc(app.pkg)}</code>`],
-      app.source && ['Quellcode', `<a class="yf-link" href="${esc(app.source)}">GitHub ↗</a>`],
-      app.web && ['Projekt', `<a class="yf-link" href="${esc(app.web)}">${esc(app.web.replace(/^https:\/\//, ''))} ↗</a>`],
+      [t('Größe'), mb(v.file.size)],
+      dl(app.pkg) && ['Downloads', String(dl(app.pkg)).replace(/\B(?=(\d{3})+(?!\d))/g, LANG === 'en' ? ',' : '.')],
+      [t('Aktualisiert'), date(v.added)],
+      [t('Benötigt'), android(v.manifest.usesSdk?.minSdkVersion) || '–'],
+      [t('Paket'), `<code>${esc(app.pkg)}</code>`],
+      app.source && [t('Quellcode'), `<a class="yf-link" href="${esc(app.source)}">GitHub ↗</a>`],
+      app.web && [t('Projekt'), `<a class="yf-link" href="${esc(site(app.web))}">${esc(site(app.web).replace(/^https:\/\//, ''))} ↗</a>`],
     ].filter(Boolean);
     // Plain text from the metadata: blank lines are paragraphs, https URLs become links
     const paragraphs = app.description.split(/\n\s*\n/).map((p) => `<p>${linkify(p.trim())}</p>`).join('');
     const perms = permissions(v.manifest);
-    return `<a class="yf-back yf-rise" style="--i:1" href="#/">Alle Apps</a>
+    return `<a class="yf-back yf-rise" style="--i:1" href="#/">${t('Alle Apps')}</a>
       <section class="st-head yf-rise" style="--i:2">
         <img src="${esc(app.icon)}" alt="">
         <div>
@@ -680,19 +683,19 @@
       <div class="st-actions yf-rise" style="--i:3">
         ${actionButton(app, 'yf-btn is-primary is-inline')}
         ${native && installed[app.pkg] != null && app.pkg !== STORE_APP && typeof native.uninstall === 'function' && !conflicts.includes(app.pkg)
-          ? `<button class="yf-btn is-inline st-uninstall" type="button" data-act="uninstall" data-pkg="${esc(app.pkg)}">Deinstallieren</button>` : ''}
-        ${app.repo === 'private' ? '<span class="yf-chip">privat</span>' : ''}
+          ? `<button class="yf-btn is-inline st-uninstall" type="button" data-act="uninstall" data-pkg="${esc(app.pkg)}">${t('Deinstallieren')}</button>` : ''}
+        ${app.repo === 'private' ? `<span class="yf-chip">${t('privat')}</span>` : ''}
       </div>
       ${native && held[app.pkg] != null && installed[app.pkg] < v.manifest.versionCode
-        ? '<p class="yf-small yf-faint st-held yf-rise" style="--i:3">Ältere Version installiert: automatische Updates sind für diese App pausiert, bis du sie aktualisierst.</p>' : ''}
+        ? `<p class="yf-small yf-faint st-held yf-rise" style="--i:3">${t('Ältere Version installiert: automatische Updates sind für diese App pausiert, bis du sie aktualisierst.')}</p>` : ''}
       ${app.shots.length ? `<div class="st-shots yf-rise" style="--i:4">${app.shots.map((src) => `<a href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Screenshot" loading="lazy"></a>`).join('')}</div>` : ''}
       <div class="st-body">
         <article class="yf-prose st-desc yf-rise" style="--i:4">${paragraphs}</article>
         <dl class="st-facts yf-rise" style="--i:5">${facts.map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join('')}</dl>
       </div>
-      <h2 class="st-h2 yf-rise" style="--i:6">Berechtigungen</h2>
-      <p class="st-perms yf-rise" style="--i:6">${perms.length ? perms.map((p) => `<span class="yf-chip">${esc(p)}</span>`).join('') : '<span class="yf-muted">Keine besonderen Berechtigungen</span>'}</p>
-      <h2 class="st-h2 yf-rise" style="--i:6">Versionen</h2>
+      <h2 class="st-h2 yf-rise" style="--i:6">${t('Berechtigungen')}</h2>
+      <p class="st-perms yf-rise" style="--i:6">${perms.length ? perms.map((p) => `<span class="yf-chip">${esc(t(p))}</span>`).join('') : `<span class="yf-muted">${t('Keine besonderen Berechtigungen')}</span>`}</p>
+      <h2 class="st-h2 yf-rise" style="--i:6">${t('Versionen')}</h2>
       <ul class="yf-posts st-versions yf-rise" style="--i:7">${app.versions.map((ver, i) => versionRow(app, ver, i)).join('')}</ul>`;
   }
 
@@ -795,17 +798,15 @@
     } else if (act === 'install') native?.install(pkg);
     else if (act === 'open') native?.open(pkg);
     else if (act === 'uninstall') {
-      if (confirm(`${apps.find((a) => a.pkg === pkg)?.name || pkg} deinstallieren? Die Daten der App gehen dabei verloren.`)) native?.uninstall(pkg);
+      if (confirm(t('{0} deinstallieren? Die Daten der App gehen dabei verloren.', apps.find((a) => a.pkg === pkg)?.name || pkg))) native?.uninstall(pkg);
     } else if (act === 'uninstall-conflict') {
       const name = apps.find((a) => a.pkg === pkg)?.name || pkg;
-      if (confirm(`${name} ist mit einem anderen Schlüssel signiert als die Version im Store, deshalb lässt Android kein Update zu.
-
-${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere sie vorher, falls die App das anbietet. Danach kannst du ${name} hier neu installieren.`)) native?.uninstall(pkg);
+      if (confirm(t('{0} ist mit einem anderen Schlüssel signiert als die Version im Store, deshalb lässt Android kein Update zu.\n\n{0} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere sie vorher, falls die App das anbietet. Danach kannst du {0} hier neu installieren.', name))) native?.uninstall(pkg);
     } else if (act === 'install-version') {
       const app = apps.find((a) => a.pkg === pkg), newer = installed[pkg] > Number(b.dataset.code);
-      const msg = `${app.name} ${b.dataset.name} installieren?`
-        + (newer ? `\n\nAndroid kann keine ältere Version über eine neuere installieren: ${app.name} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.` : '')
-        + '\n\nAutomatische Updates sind danach für diese App pausiert, bis du sie wieder aktualisierst.';
+      const msg = t('{0} installieren?', `${app.name} ${b.dataset.name}`)
+        + (newer ? `\n\n${t('Android kann keine ältere Version über eine neuere installieren: {0} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.', app.name)}` : '')
+        + `\n\n${t('Automatische Updates sind danach für diese App pausiert, bis du sie wieder aktualisierst.')}`;
       if (confirm(msg)) native.installVersion(pkg, b.dataset.code);
     } else if (act === 'update-all') apps.filter((a) => state(a).key === 'update').forEach((a) => native.install(a.pkg));
     else if (act === 'category') { category = b.dataset.cat; render(); }
@@ -883,7 +884,7 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       if (ready !== body.classList.contains('ptr-ready')) {
         body.classList.toggle('ptr-ready', ready);
         if (ready) navigator.vibrate?.(8);
-        label(ready ? 'Loslassen zum Aktualisieren' : 'Ziehen zum Aktualisieren');
+        label(ready ? t('Loslassen zum Aktualisieren') : t('Ziehen zum Aktualisieren'));
       }
     }
   };
@@ -923,13 +924,13 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
           ${[0, 1, 2, 3].map((i) => `<span style="--x:${(i - 1.5) * 20}px; --i:${i}; --c:${esc(dotColors[i % dotColors.length])}"><i></i></span>`).join('')}
           <div class="st-ptr-badge" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg></div>
         </div>
-        <span class="st-ptr-t">Ziehen zum Aktualisieren</span></div>`;
+        <span class="st-ptr-t">${t('Ziehen zum Aktualisieren')}</span></div>`;
   }
   function finish() {
     if (ptrState !== 'waiting') return;
     const n = pending(apps || []).length;
     body.classList.toggle('ptr-has-updates', n > 0);
-    label(n ? (n === 1 ? '1 Update verfügbar' : `${n} Updates verfügbar`) : 'Alles aktuell');
+    label(n ? (n === 1 ? t('1 Update verfügbar') : t('{0} Updates verfügbar', n)) : t('Alles aktuell'));
     setPhase('result', 'ptr-result');
     resultTimer = setTimeout(() => {
       resultTimer = 0;
@@ -995,7 +996,7 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
       if (finalD >= PULL) {
         setPhase('waiting', 'ptr-waiting');
         setPull(REST);
-        label('Suche nach Updates …');
+        label(t('Suche nach Updates …'));
         since = performance.now();
         waitTimer = setTimeout(finish, 15000);
         native.check();
@@ -1060,7 +1061,7 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
         if (btns.length) {
           const frac = Math.max(0, Math.min(1, fraction));
           const installing = fraction >= 1;
-          const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+          const txt = installing ? t('Installiert …') : t('Lädt … {0} %', Math.round(frac * 100));
           for (const b of btns) patchBusyButton(b, frac, installing, txt);
           for (const s of document.querySelectorAll(`[data-state-pkg="${escPkg}"]`)) s.textContent = txt;
           for (const c of document.querySelectorAll(`[data-card-pkg="${escPkg}"]`)) c.classList.add('is-busy');
@@ -1083,7 +1084,7 @@ ${name} jetzt deinstallieren? Die Daten der App gehen dabei verloren; sichere si
           if (btns.length) {
             const installing = m.progress === 'install';
             const frac = installing ? 1 : Math.max(0, Math.min(1, Number(m.progress) || 0));
-            const txt = installing ? 'Installiert …' : `Lädt … ${Math.round(frac * 100)} %`;
+            const txt = installing ? t('Installiert …') : t('Lädt … {0} %', Math.round(frac * 100));
             for (const b of btns) patchBusyButton(b, frac, installing, txt);
             return;
           }

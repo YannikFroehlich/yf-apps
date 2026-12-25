@@ -1,0 +1,17 @@
+Remote access and remote control for your own devices: Windows and Linux PCs with YFRemote.Server and other Android devices with this app. The phone controls other devices and can be controlled by them too, under "Freigeben" (share).
+
+Screen: watch and operate the PC live, with sound, microphone, full screen and monitor selection; on Windows also the lock screen and administrator windows if you like.
+
+Second monitor and drawing tablet (beta, Windows): the tablet extends the PC screen, over a USB cable with up to 120 Hz, or becomes a pressure-sensitive graphics tablet with a stylus.
+
+Files and clipboard: sync the clipboard, send files in both directions, share from any app to a device.
+
+Remote: touchpad and keyboard, media bar, your own buttons and macros, voice commands, volume mixer, presentations, OBS and a shutdown timer.
+
+Widgets and quick tiles: media, quick actions, PC status and your own buttons right on the home screen.
+
+Notifications: see and answer phone messages on the Windows PC.
+
+Controller: virtual Xbox controller for games, up to four players; also as a gamepad over Bluetooth.
+
+Finds devices on the network by itself and wakes PCs with Wake-on-LAN. On the go it works over a private VPN such as Tailscale. The server for Windows and Linux is at https://github.com/YannikFroehlich/YFRemote.Server/releases.

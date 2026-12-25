@@ -13,6 +13,9 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.jar.JarFile
 
+/** German on German phones, English on all others, like web/i18n.js. */
+fun tr(de: String, en: String) = if (java.util.Locale.getDefault().language == "de") de else en
+
 /**
  * The two F-Droid repos on repo.yfserver.de. An index is only accepted when entry.jar is signed with the pinned repo
  * key, index-v2.json matches the hash in entry.json and the timestamp is not older than the last accepted one
@@ -24,6 +27,7 @@ object Repos {
     const val PUBLIC_BASE = "https://repo.yfserver.de/repo"
     const val PRIVATE_BASE = "https://repo.yfserver.de/private/repo"
     private const val TAG = "Repos"
+    private val NOTES = listOf("changelogs.json", "changelogs-en.json") // German, English
     private const val UA = "yfserver-apps (Android)"
 
     class Repo(val id: String, val base: String) {
@@ -45,7 +49,7 @@ object Repos {
                 update(ctx, repo)
                 if (repo.private) loginError = null
             } catch (e: AuthException) {
-                loginError = "Benutzername oder Passwort stimmt nicht."
+                loginError = tr("Benutzername oder Passwort stimmt nicht.", "User name or password is wrong.")
             } catch (e: Exception) {
                 Log.w(TAG, "${repo.id}: ${e.message}")
             }
@@ -77,11 +81,15 @@ object Repos {
         tmp.delete()
         prefs.edit().putLong("${repo.id}.timestamp", timestamp).apply()
         // "Was ist neu" per version (scripts/update.sh). Display text only, outside the signed index; optional.
-        try { download(ctx, "${repo.base}/changelogs.json", notesFile(ctx, repo)) } catch (e: Exception) { Log.w(TAG, "${repo.id} changelogs: ${e.message}") }
+        for (name in NOTES) {
+            try { download(ctx, "${repo.base}/$name", notesFile(ctx, repo, name)) } catch (e: Exception) { Log.w(TAG, "${repo.id} $name: ${e.message}") }
+        }
     }
 
     private fun indexFile(ctx: Context, repo: Repo) = File(ctx.filesDir, "${repo.id}-index-v2.json")
-    private fun notesFile(ctx: Context, repo: Repo) = File(ctx.filesDir, "${repo.id}-changelogs.json")
+    private fun notesFile(ctx: Context, repo: Repo, name: String) = File(ctx.filesDir, "${repo.id}-$name")
+    private fun notes(ctx: Context, repo: Repo, name: String) =
+        notesFile(ctx, repo, name).takeIf { it.exists() }?.readText()?.takeIf { runCatching { JSONObject(it) }.isSuccess } ?: "{}"
 
     /** Cached repos the user may see: the private one only while logged in. */
     private fun cached(ctx: Context) = all.filter { !it.private || Account.credentials(ctx) != null }
@@ -89,14 +97,13 @@ object Repos {
 
     fun forget(ctx: Context, repo: Repo) {
         indexFile(ctx, repo).delete()
-        notesFile(ctx, repo).delete()
+        NOTES.forEach { notesFile(ctx, repo, it).delete() }
         ctx.getSharedPreferences("repos", Context.MODE_PRIVATE).edit().remove("${repo.id}.timestamp").apply()
     }
 
-    /** For the UI: [{id, base, index, notes}]. */
+    /** For the UI: [{id, base, index, notes, notesEn}]. */
     fun reposJson(ctx: Context) = cached(ctx).joinToString(",", "[", "]") { (repo, index) ->
-        val notes = notesFile(ctx, repo).takeIf { it.exists() }?.readText()?.takeIf { runCatching { JSONObject(it) }.isSuccess } ?: "{}"
-        """{"id":${JSONObject.quote(repo.id)},"base":${JSONObject.quote(repo.base)},"index":$index,"notes":$notes}"""
+        """{"id":${JSONObject.quote(repo.id)},"base":${JSONObject.quote(repo.base)},"index":$index,"notes":${notes(ctx, repo, NOTES[0])},"notesEn":${notes(ctx, repo, NOTES[1])}}"""
     }
 
     /** Every version of every app in the cached repos, newest first. */

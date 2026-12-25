@@ -1,0 +1,3 @@
+The app store for the apps by Yannik Fröhlich: install, update and open them in one place, in the design of yfserver.de.
+
+Checks the signature of the store and of every APK, looks for updates in the background and installs them without asking from Android 12 on. Private apps appear after signing in with user and password.
