@@ -211,11 +211,13 @@ class MainActivity : Activity() {
         if (v != null && Repos.otherSigner(packageManager, v)) {
             // Signed with another key (e.g. installed before it came to the store): Android only installs it fresh
             AlertDialog.Builder(this)
-                .setTitle("${v.name} neu installieren?")
-                .setMessage("Die installierte Version hat einen anderen Signaturschlüssel, Android kann sie nicht aktualisieren. " +
-                    "${v.name} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.")
-                .setPositiveButton("Neu installieren") { _, _ -> pendingDowngrade = pkg to code; uninstall(pkg) }
-                .setNegativeButton("Abbrechen", null)
+                .setTitle(tr("${v.name} neu installieren?", "Reinstall ${v.name}?"))
+                .setMessage(tr("Die installierte Version hat einen anderen Signaturschlüssel, Android kann sie nicht aktualisieren. " +
+                    "${v.name} wird zuerst deinstalliert, die Daten der App gehen dabei verloren.",
+                    "The installed version has a different signing key, so Android cannot update it. " +
+                    "${v.name} is uninstalled first, and the data of the app will be lost."))
+                .setPositiveButton(tr("Neu installieren", "Reinstall")) { _, _ -> pendingDowngrade = pkg to code; uninstall(pkg) }
+                .setNegativeButton(tr("Abbrechen", "Cancel"), null)
                 .show()
             return
         }
@@ -244,12 +246,12 @@ class MainActivity : Activity() {
         }
     }
 
-    /** confirm()/alert() of the page as a plain dialog: no "The page at https://appassets… says" title, German buttons. */
+    /** confirm()/alert() of the page as a plain dialog: no "The page at https://appassets… says" title, buttons in our language. */
     private inner class Chrome : WebChromeClient() {
         override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
             AlertDialog.Builder(this@MainActivity).setMessage(message)
                 .setPositiveButton("OK") { _, _ -> result.confirm() }
-                .setNegativeButton("Abbrechen") { _, _ -> result.cancel() }
+                .setNegativeButton(tr("Abbrechen", "Cancel")) { _, _ -> result.cancel() }
                 .setOnCancelListener { result.cancel() }
                 .show()
             return true

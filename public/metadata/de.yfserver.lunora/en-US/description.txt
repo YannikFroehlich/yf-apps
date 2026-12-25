@@ -1,0 +1,7 @@
+Lunora as an app: dashboard, tasks and tickets, calendar, notes, messages, weather and many small tools.
+
+Widgets: the shopping list and the open tasks sit right on the home screen and can be ticked off there, even without a connection. Changes are sent as soon as you are online again.
+
+Sharing: text and links from other apps go to Lunora through "Share".
+
+You sign in with your yfserver account in the browser of the phone. The app has no push notifications yet. Android 12 or newer. Lunora itself is in German.

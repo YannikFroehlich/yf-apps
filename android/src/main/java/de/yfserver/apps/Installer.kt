@@ -129,7 +129,8 @@ object Installer {
                 name = v.name
                 code0 = v.code
                 if (Repos.otherSigner(app.packageManager, v))
-                    throw IllegalStateException("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.")
+                    throw IllegalStateException(tr("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.",
+                        "The installed version has a different signing key. Uninstall it once, then install it from the store."))
                 // The APK stays until the install succeeds: a cancelled confirmation or a failed install does not
                 // download it again, and a broken-off download continues where it stopped (.part).
                 val dir = File(app.cacheDir, "apks").apply { mkdirs() }
@@ -151,9 +152,9 @@ object Installer {
                     }
                     if (!Repos.sha256(part).equals(v.sha256, ignoreCase = true)) {
                         part.delete()
-                        throw SecurityException("Prüfsumme der APK stimmt nicht mit dem Store überein")
+                        throw SecurityException(tr("Prüfsumme der APK stimmt nicht mit dem Store überein", "The checksum of the APK does not match the store"))
                     }
-                    if (!part.renameTo(apk)) throw java.io.IOException("APK nicht speicherbar")
+                    if (!part.renameTo(apk)) throw java.io.IOException(tr("APK nicht speicherbar", "The APK cannot be saved"))
                 }
                 report(pkg, 1f)
                 Notify.progress(app, pkg, name, null) // installing
@@ -213,11 +214,11 @@ object Installer {
                     constraintSessions.remove(id)
                     runCatching { installer.abandonSession(id) } // else it stays open until the next reboot
                 }
-                Notify.result(app, pkg, "$name: Update fehlgeschlagen", e.message ?: e.toString())
+                Notify.result(app, pkg, tr("$name: Update fehlgeschlagen", "$name: update failed"), e.message ?: e.toString())
                 // Notifications may be off: an install the user tapped also says so on screen
                 History.add(app, pkg, code0, ok = false, auto = pkg !in tapped, msg = e.message ?: e.toString())
                 if (pkg in tapped) failed?.invoke(name,
-                    if (e is java.io.IOException) "Keine Verbindung zum Store. Internet prüfen und nochmal tippen.\n\n${e.message}" else e.message ?: e.toString())
+                    if (e is java.io.IOException) tr("Keine Verbindung zum Store. Internet prüfen und nochmal tippen.", "No connection to the store. Check your internet and tap again.") + "\n\n${e.message}" else e.message ?: e.toString())
                 report(pkg, null)
                 finished?.invoke(pkg)
             } finally {
@@ -253,7 +254,8 @@ class InstallReceiver : BroadcastReceiver() {
                 // The notification stays as a fallback in case Android blocks the dialog.
                 Installer.confirms[pkg] = confirm
                 Installer.waiting?.invoke(pkg)
-                Notify.result(ctx, pkg, "$name: Bestätigung nötig", "Tippen, um die Installation zu bestätigen",
+                Notify.result(ctx, pkg, tr("$name: Bestätigung nötig", "$name: confirmation needed"),
+                    tr("Tippen, um die Installation zu bestätigen", "Tap to confirm the installation"),
                     PendingIntent.getActivity(ctx, pkg.hashCode(), confirm, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
                 if (intent.getBooleanExtra("fg", true)) try { ctx.startActivity(confirm) } catch (e: Exception) { }
             }
@@ -269,22 +271,22 @@ class InstallReceiver : BroadcastReceiver() {
                     val open = ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
                         PendingIntent.getActivity(ctx, pkg.hashCode(), it, PendingIntent.FLAG_IMMUTABLE)
                     }
-                    val title = if (intent.getBooleanExtra("update", true)) "$name aktualisiert" else "$name installiert"
-                    Notify.result(ctx, pkg, title, "Version aus YFAppstore installiert", open)
+                    val title = if (intent.getBooleanExtra("update", true)) tr("$name aktualisiert", "$name updated") else tr("$name installiert", "$name installed")
+                    Notify.result(ctx, pkg, title, tr("Version aus YFAppstore installiert", "Version installed from YFAppstore"), open)
                 }
                 Installer.finished?.invoke(pkg)
             }
             else -> {
                 Installer.completeSession(pkg, sessionId)
-                val msg = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) "Abgebrochen"
-                    else intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Fehler $status"
+                val msg = if (status == PackageInstaller.STATUS_FAILURE_ABORTED) tr("Abgebrochen", "Cancelled")
+                    else intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: tr("Fehler $status", "Error $status")
                 if (status != PackageInstaller.STATUS_FAILURE_TIMEOUT) History.add(ctx, pkg, intent.getLongExtra("code", -1), ok = false,
                     auto = !intent.getBooleanExtra("fg", true),
                     msg = msg)
                 // TIMEOUT: an automatic update waited for the app to leave the screen; the next run tries again
                 if (status == PackageInstaller.STATUS_FAILURE_ABORTED || status == PackageInstaller.STATUS_FAILURE_TIMEOUT) Notify.cancel(ctx, pkg)
                 else {
-                    Notify.result(ctx, pkg, "$name: Update fehlgeschlagen", msg)
+                    Notify.result(ctx, pkg, tr("$name: Update fehlgeschlagen", "$name: update failed"), msg)
                     if (intent.getBooleanExtra("fg", true)) Installer.failed?.invoke(name, msg)
                 }
                 Installer.finished?.invoke(pkg)
@@ -319,8 +321,8 @@ object Notify {
     private fun nm(ctx: Context): NotificationManager {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(listOf(
-            NotificationChannel(PROGRESS, "Installationen", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel(UPDATES, "Updates und Ergebnisse", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(PROGRESS, tr("Installationen", "Installations"), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(UPDATES, tr("Updates und Ergebnisse", "Updates and results"), NotificationManager.IMPORTANCE_DEFAULT),
         ))
         return nm
     }
@@ -333,8 +335,8 @@ object Notify {
         nm(ctx).notify(pkg.hashCode(), Notification.Builder(ctx, PROGRESS)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
-            .setContentTitle(if (percent == null) "$name wird installiert" else "$name wird geladen")
-            .setContentText(if (percent == null) "Gleich fertig …" else "$percent %")
+            .setContentTitle(if (percent == null) tr("$name wird installiert", "Installing $name") else tr("$name wird geladen", "Downloading $name"))
+            .setContentText(if (percent == null) tr("Gleich fertig …", "Almost done …") else "$percent %")
             .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -355,7 +357,7 @@ object Notify {
     }
 
     fun summary(ctx: Context, names: List<String>) {
-        val title = if (names.size == 1) "Update für ${names[0]}" else "${names.size} Updates verfügbar"
+        val title = if (names.size == 1) tr("Update für ${names[0]}", "Update for ${names[0]}") else tr("${names.size} Updates verfügbar", "${names.size} updates available")
         nm(ctx).notify(1, Notification.Builder(ctx, UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
@@ -374,8 +376,8 @@ object Notify {
         nm(ctx).notify(2, Notification.Builder(ctx, UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
-            .setContentTitle(if (names.size == 1) "${names[0]} aktualisiert" else "${names.size} Apps aktualisiert")
-            .setContentText(if (names.size == 1) "Automatisch aus YFAppstore aktualisiert" else names.joinToString(", "))
+            .setContentTitle(if (names.size == 1) tr("${names[0]} aktualisiert", "${names[0]} updated") else tr("${names.size} Apps aktualisiert", "${names.size} apps updated"))
+            .setContentText(if (names.size == 1) tr("Automatisch aus YFAppstore aktualisiert", "Updated automatically from YFAppstore") else names.joinToString(", "))
             .setAutoCancel(true)
             .setContentIntent(openStore(ctx))
             .build())

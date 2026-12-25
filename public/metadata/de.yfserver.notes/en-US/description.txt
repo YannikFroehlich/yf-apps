@@ -1,0 +1,7 @@
+Handwritten notes with the stylus, built for the Galaxy Tab S7+ with S Pen. Same family as YFPaint.
+
+Notebooks with A4 pages or as an endless canvas, paper blank, ruled, squared or dotted. Fountain pen, ballpoint, pencil and highlighter, an eraser for whole strokes or areas, shape recognition (hold the stylus still for a moment) and a lasso to move, rotate, resize and recolour.
+
+Import PDFs and write on them, share notebooks as PDF. Page overview to jump, insert, move and delete.
+
+The notebooks are stored inside the app; before reinstalling, back them up with "Alle sichern (ZIP)" (back up all). The app is in German.

@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="store.css">
 <script src="yfserver/yfserver.js"></script>
 <script src="yfserver/yf-lightbox.js" defer></script>
+<script src="i18n.js" defer></script>
 <script src="app.js" defer></script>
 <!-- After app.js, which takes the data-id away inside the app shells. Loads nothing while a private login is stored or being entered. -->
 <script src="yfserver/yf-analytics.js" data-id="G-JMYPMJ56SB" data-privacy="datenschutz.html" data-path="/" data-skip="^yfstore\.(private|login)$" defer></script>
@@ -24,13 +25,14 @@
     <a class="yf-mark st-web" href="https://yfserver.de">yfserver<span>.</span></a>
     <a class="yf-mark st-app" href="#/">YFAppstore<span>.</span></a>
     <span class="yf-spacer"></span>
-    <a class="yf-nav yf-hide-sm st-web" href="https://yfserver.de/#projects">Projekte</a>
+    <a class="yf-nav yf-hide-sm st-web" href="https://yfserver.de/#projects" data-t>Projekte</a>
     <a class="yf-nav is-on st-web" href="#/">Apps</a>
     <a class="yf-nav st-web" href="https://yfserver.de/blog/">Blog</a>
-    <button class="yf-icon-btn st-login-btn" type="button" data-pop="login" title="Private & Develop-Apps" aria-label="Private & Develop-Apps">
+    <div class="yf-seg st-lang st-web" role="group" aria-label="Sprache / Language"><button type="button" data-lang="de">DE</button><button type="button" data-lang="en">EN</button></div>
+    <button class="yf-icon-btn st-login-btn" type="button" data-pop="login" title="Private &amp; Develop-Apps" aria-label="Private &amp; Develop-Apps" data-t-title>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg>
     </button>
-    <button class="yf-icon-btn st-app" type="button" data-pop="settings" title="Einstellungen" aria-label="Einstellungen">
+    <button class="yf-icon-btn st-app" type="button" data-pop="settings" title="Einstellungen" aria-label="Einstellungen" data-t-title>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
     <button class="yf-icon-btn" type="button" data-yf-theme></button>
@@ -39,8 +41,8 @@
   <main id="view" aria-live="polite"></main>
 
   <footer class="yf-foot">
-    <span>Apps aus <a href="https://repo.yfserver.de/repo/index-v2.json">repo.yfserver.de</a>, signiert</span>
-    <span style="display: flex; gap: 18px; flex-wrap: wrap"><a href="https://yfserver.de/changelog/">Neue Versionen</a><a href="https://yfserver.de/changelog.xml">RSS</a><a class="st-web" href="https://yfserver.de/impressum/">Impressum</a><a class="st-web" href="datenschutz.html">Datenschutz</a><button class="st-web" type="button" data-yf-consent>Cookie-Einstellungen</button><a href="https://yfserver.de">yfserver.de</a><a href="https://my.yfserver.de">my.yfserver.de</a></span>
+    <span>Apps: <a href="https://repo.yfserver.de/repo/index-v2.json">repo.yfserver.de</a>, <span data-t>signiert</span></span>
+    <span style="display: flex; gap: 18px; flex-wrap: wrap"><a href="https://yfserver.de/changelog/" data-t>Neue Versionen</a><a href="https://yfserver.de/changelog.xml">RSS</a><a class="st-web" href="https://yfserver.de/impressum/" data-t>Impressum</a><a class="st-web" href="datenschutz.html" data-t>Datenschutz</a><button class="st-web" type="button" data-yf-consent data-t>Cookie-Einstellungen</button><a href="https://yfserver.de">yfserver.de</a><a href="https://my.yfserver.de">my.yfserver.de</a></span>
   </footer>
 </div>
 </body>
