@@ -104,7 +104,7 @@ export async function rewriteNotes(env) {
   }
 
   // Published files first, and only if update.sh has not replaced them meanwhile; otherwise the next run tries again.
-  // ponytail: an update.sh that read the bucket before and writes after this shows the raw text until the app's next release.
+  // ponytail: an update.sh that read the bucket before and writes after this shows the raw text until the next store update.
   de[pkg][code] = out.de;
   (en[pkg] ??= {})[code] = out.en;
   for (const [file, data] of [[files[0], de], [files[1], en]]) {
