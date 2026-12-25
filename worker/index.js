@@ -5,8 +5,12 @@
 // /stats.json (public repo) and /private/stats.json (behind the login) return {pkg: {versionCode: n}}.
 // Cron (wrangler.toml, every 15 min): starts the "Update repos" workflow, because GitHub's own schedule often skips
 // runs for hours. Needs the secret GH_DISPATCH_TOKEN (fine-grained, yf-apps only, Actions: read and write).
+// The same cron writes one readable "Was ist neu" text per run (notes.js).
+import { rewriteNotes } from './notes.js';
+
 export default {
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(rewriteNotes(env).then((r) => r && console.log(`notes: ${r}`), (e) => console.warn(`notes: ${e.message}`)));
     if (!env.GH_DISPATCH_TOKEN) return;
     const r = await fetch('https://api.github.com/repos/YannikFroehlich/yf-apps/actions/workflows/update.yml/dispatches', {
       method: 'POST',

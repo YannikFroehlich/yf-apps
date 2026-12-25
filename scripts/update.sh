@@ -130,7 +130,8 @@ PY
   cp "$target/changelogs.json" "$target/changelogs-en.json" "$target/repo/"
   s3 cp "$target/tmp/apkcache.json" "s3://$bucket/cache/apkcache.json" --only-show-errors
   rm -rf "$target/archive"
-  s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --only-show-errors
+  # windows.json is written below, not by fdroid: without the exclude --delete removed it until then (404, YFSRV-39).
+  s3 sync "$target/repo/" "s3://$bucket/repo/" --delete --exclude windows.json --only-show-errors
   echo "$target: published $(find "$target/repo" -maxdepth 1 -name '*.apk' | wc -l) APKs"
 done
 

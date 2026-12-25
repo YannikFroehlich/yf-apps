@@ -20,13 +20,14 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 - R2 buckets `yf-apps` (public repo) and `yf-apps-private`, both private buckets. `worker/` (Cloudflare Worker
   `yf-apps-repo`, custom domain `repo.yfserver.de`) serves `/repo/*` from the first and `/private/repo/*` from the second,
   the latter only with HTTP Basic auth (user `REPO_USER` in `wrangler.toml`, password secret `REPO_PASSWORD`).
-- Metadata per app: `<repo>/metadata/<applicationId>.yml` (name, summary, description, links). Icons come from the APKs.
+- Metadata per app: `<repo>/metadata/<applicationId>.yml` (name, category, links) and the texts in `<applicationId>/de-DE/` and `en-US/`: `summary.txt` (at most 80 characters) and `description.txt`. Leave `Summary` and `Description` out of the yml, fdroid would ignore the translations then.
 
 ## Web store and app UI (`web/`)
 
 - One static UI for both: the web store at **https://apps.yfserver.de** (Cloudflare Pages project `yf-apps-web`, Git integration, build `sh web/build.sh`, output `dist`; every push deploys) and, unchanged, the Android app "YFAppstore" (Phase 4), which shows `web/` from its assets in a WebView.
 - `app.js` reads `index-v2.json` live from repo.yfserver.de (the worker sends CORS for the public repo), so a new release shows up without a deploy. In the browser: public apps, APK download. In the app: both repos and install/update through `window.YFNative` (contract at the top of `app.js`).
 - Design: copy of the yfserver design system in `web/yfserver/` (source `yfserver-infra/design/`, copy again after a change); form fields (`yf-field`, `yf-switch`) from the YFComponents repo, `web/yfserver/yf-components.css` (v0.7.1, unchanged copy, loaded first, its script is not needed here); store additions in `store.css` (prefix `st-`). `build.sh` puts content hashes on the CSS/JS links. Local preview: yfserver-infra `.claude/launch.json` → `apps-web` (port 4324).
+- Two languages: German is written in `app.js` as `t('…')`, English is in `i18n.js` with the German text as key. `node --test "web/*.test.mjs"` fails when one is missing. German browsers and phones get German, all others English; the website has a DE/EN switch. Texts of the Android shell: `tr(de, en)` in `Repos.kt`.
 - App colors live in `COLORS` in `app.js`; icons and screenshots come from `<repo>/metadata/<applicationId>/en-US/` (`icon.png`, `phoneScreenshots/*.jpg`; fdroid takes PNG/JPEG only and no longer extracts icons from APKs).
 
 ## Windows apps (website and YFAppCenter)
@@ -63,7 +64,7 @@ digest, `key`) on every run; `WINDOWS` in `web/app.js` holds name, text, icon (`
 ## Adding an app
 
 1. The app's release workflow must publish a signed APK (same key every time) with a growing `versionCode`.
-2. Add a line to `apps.tsv` and `public/metadata/<applicationId>.yml` (or `private/`).
+2. Add a line to `apps.tsv` and `public/metadata/<applicationId>.yml` (or `private/`), with the texts in both languages (`<applicationId>/de-DE/`, `en-US/`).
 3. Push; the workflow publishes it.
 
 ## Download counts
@@ -75,6 +76,15 @@ version. Reset: `npx wrangler d1 execute yf-apps-stats --remote --command "DELET
 
 New versions feed: `https://yfserver.de/changelog.xml` (blog, `/en/changelog.xml` in English), linked in the store's
 head and footer.
+
+## "Was ist neu" texts
+
+`update.sh` stores the raw notes of every version (release notes or commit subjects). The worker's cron turns one of
+them per run into a short German and English text (`worker/notes.js`, Cloudflare Workers AI, free daily allocation that
+Lunora uses too; public repo, newest five versions per app). Notes already written in German stay as they are and are
+only translated. A text written by hand wins: put `changelogs/<pkg>/<versionCode>.de` (and `.en`) into the bucket.
+`<versionCode>.skip` marks a version the AI gave no usable answer for; delete it to try again.
+Test: `node --test "worker/*.test.mjs"`.
 
 ## Worker
 

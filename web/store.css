@@ -291,3 +291,5 @@ body.is-app::after { content: ''; position: fixed; inset: 0 0 auto; z-index: 20;
 .st-hist li { display: flex; align-items: flex-start; gap: 10px; }
 .st-hist li .yf-dot { margin-top: 6px; flex: none; }
 .st-hist-msg { display: block; font-size: 12.5px; overflow-wrap: anywhere; }
+.st-lang { flex: none; }
+@media (max-width: 420px) { .st-lang > * { padding-inline: 7px; } }

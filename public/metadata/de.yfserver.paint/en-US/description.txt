@@ -1,0 +1,3 @@
+Drawing app for phones and tablets, with finger or stylus (pressure, tilt and side button are used): layers, more than 100 brushes and your own ones, smudging, selection tools and a gallery.
+
+The gallery is stored inside the app; before reinstalling, back it up with "Galerie sichern (ZIP)" (back up gallery). The app is in German.
