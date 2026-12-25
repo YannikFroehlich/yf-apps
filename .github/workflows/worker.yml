@@ -30,6 +30,9 @@ jobs:
           else echo "::notice::CLOUDFLARE_API_TOKEN missing, worker not deployed (README: Worker)."; fi
       - uses: actions/checkout@v4
         if: steps.token.outputs.ok == 'true'
+      - name: Test
+        if: steps.token.outputs.ok == 'true'
+        run: node --test "worker/*.test.mjs"
       - name: wrangler deploy
         if: steps.token.outputs.ok == 'true'
         working-directory: worker
