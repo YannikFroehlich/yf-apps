@@ -76,6 +76,15 @@ version. Reset: `npx wrangler d1 execute yf-apps-stats --remote --command "DELET
 New versions feed: `https://yfserver.de/changelog.xml` (blog, `/en/changelog.xml` in English), linked in the store's
 head and footer.
 
+## "Was ist neu" texts
+
+`update.sh` stores the raw notes of every version (release notes or commit subjects). The worker's cron turns one of
+them per run into a short German and English text (`worker/notes.js`, Cloudflare Workers AI, free daily allocation that
+Lunora uses too; public repo, newest five versions per app). Notes already written in German stay as they are and are
+only translated. A text written by hand wins: put `changelogs/<pkg>/<versionCode>.de` (and `.en`) into the bucket.
+`<versionCode>.skip` marks a version the AI gave no usable answer for; delete it to try again.
+Test: `node --test "worker/*.test.mjs"`.
+
 ## Worker
 
 `.github/workflows/worker.yml` deploys `worker/` on every push to main that changes it (or by hand under
