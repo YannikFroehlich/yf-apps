@@ -80,6 +80,7 @@ object Installer {
     private const val WAIT_MS = 25 * 60 * 1000L
     /** Open sessions of this store from which on stale ones are dropped before a new install (Android's limit: 50). */
     private const val MAX_OPEN_SESSIONS = 20
+    private const val DOWNLOAD_ATTEMPTS = 3
 
     /**
      * Returns when the APK is handed to Android; the result arrives in InstallReceiver.
@@ -128,6 +129,14 @@ object Installer {
                     ?: throw IllegalStateException("$pkg ${code ?: ""} is not in the store")
                 name = v.name
                 code0 = v.code
+                if (code == null && Repos.installedCode(app.packageManager, pkg)?.let { it >= v.code } == true) {
+                    // Another install (automatic or tapped) was faster: installing the same version again would
+                    // close the app for nothing, and Android asks for a confirmation.
+                    Notify.cancel(app, pkg)
+                    report(pkg, null)
+                    finished?.invoke(pkg)
+                    return@submit
+                }
                 if (Repos.otherSigner(app.packageManager, v))
                     throw IllegalStateException(tr("Installierte Version hat einen anderen Signaturschlüssel. Einmal deinstallieren, dann aus dem Store installieren.",
                         "The installed version has a different signing key. Uninstall it once, then install it from the store."))
@@ -142,13 +151,21 @@ object Installer {
                     apk.delete()
                     Notify.progress(app, pkg, name, 0)
                     var last = -1
-                    Repos.download(app, v.url, part, resume = true) { done, total ->
-                        val pct = if (total > 0) (done * 100 / total).toInt() else 0
-                        if (pct != last) {
-                            last = pct
-                            report(pkg, pct / 100f)
-                            if (pct % 2 == 0) Notify.progress(app, pkg, name, pct)
+                    // A short drop of the connection is no failure: wait a moment and continue where it stopped
+                    for (attempt in 1..DOWNLOAD_ATTEMPTS) try {
+                        Repos.download(app, v.url, part, resume = true) { done, total ->
+                            val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                            if (pct != last) {
+                                last = pct
+                                report(pkg, pct / 100f)
+                                if (pct % 2 == 0) Notify.progress(app, pkg, name, pct)
+                            }
                         }
+                        break
+                    } catch (e: java.io.IOException) {
+                        if (attempt == DOWNLOAD_ATTEMPTS || e is Repos.AuthException) throw e
+                        Log.w("Installer", "$pkg: download attempt $attempt: $e")
+                        Thread.sleep(attempt * 3000L)
                     }
                     if (!Repos.sha256(part).equals(v.sha256, ignoreCase = true)) {
                         part.delete()
