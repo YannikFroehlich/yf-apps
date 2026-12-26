@@ -51,7 +51,8 @@ class UpdateJob : JobService() {
             prefs.edit().putString("notified", key).apply()
             if (silent.isNotEmpty()) prefs.edit().remove("updated").apply() // Notify.updated: only this run's apps
             // Keep the job (and the process) alive until every APK is handed to Android
-            silent.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
+            // The store itself last: updating it ends this process and with it every install still queued.
+            silent.sortedBy { it.pkg == ctx.packageName }.map { Installer.install(ctx, it.pkg, foreground = false) }.forEach { runCatching { it.get(20, TimeUnit.MINUTES) } }
         }
     }
 }
