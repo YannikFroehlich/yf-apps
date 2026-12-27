@@ -111,6 +111,7 @@
     'de.yfserver.stadttycoon': '#b45309',
     'de.yfserver.blockypuzz': '#5b4fd6',
     'de.yfserver.stackyup': '#8b5cf6',
+    'de.yfserver.labryothek': '#d9a441',
     'de.yfserver.lunora': '#c2a276',
     [STORE_APP]: '#22c55e',
   };
