@@ -172,12 +172,14 @@
     'Spiegelt Bild und Ton von Android-Geräten auf den PC und steuert sie mit Maus und Tastatur, per USB oder WLAN. Mit Profilen pro Gerät, einzelnen Apps in eigenem Fenster und der Handykamera als Bildquelle. Basiert auf scrcpy; auf dem Gerät muss nur USB-Debugging aktiviert sein.': 'Mirrors picture and sound of Android devices to the PC and controls them with mouse and keyboard, over USB or Wi-Fi. With profiles per device, single apps in their own window and the phone camera as a video source. Based on scrcpy; the device only needs USB debugging turned on.',
     'Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.': 'Horror maze in 3D: through a haunted library with a torch, on the run from the ghost.',
     'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.': 'Find the golden book in a haunted library before the ghost finds you. Every maze is new, with curved corridors and furnished rooms, in three difficulties or as a tower with several floors. Plus keys and doors, a torch that burns down, a second, blind ghost, daily mazes, map codes and a short tutorial. Seven languages, playable with mouse and keyboard or a controller.',
-    'Kaminzimmer mit Ledersessel und einer verschlossenen Tür': 'Room with a fireplace, a leather armchair and a locked door',
+    'Kaminzimmer mit Ledersesseln und Bücherregalen': 'Room with a fireplace, leather armchairs and bookshelves',
     'Der Geist jagt durch den Gang, am Bildrand läuft Tinte herein': 'The ghost hunts through the corridor while ink runs in from the edges',
     'Mondlicht fällt durch ein Fenster in einen langen Büchergang': 'Moonlight falls through a window into a long corridor of books',
-    'Archiv mit Schriftrollen, Karten und Kronleuchter': 'Archive with scrolls, maps and a chandelier',
-    'Lesezimmer mit Globus, Leiter und Spinnweben': 'Reading room with a globe, a ladder and cobwebs',
+    'Überflutetes Archiv im Keller mit Karteischränken und Kronleuchter': 'Flooded archive in the cellar with card cabinets and a chandelier',
+    'Am Ziel: das goldene Buch zwischen Kerzen im Keller': 'The goal: the golden book among candles in the cellar',
     'Links die Spielfigur mit Fackel, rechts der Geist': 'The player with the torch on the left, the ghost on the right',
+    'Mods installieren: neue Oberflächen, Klänge und Labyrinthe aus der Liste im Spiel': 'Installing mods: new interfaces, sounds and mazes from the list in the game',
+    'Das Hauptmenü mit dem Mod „Blueprint“': 'The main menu with the mod “Blueprint”',
   };
 
   const KEY = 'yfstore.lang';
