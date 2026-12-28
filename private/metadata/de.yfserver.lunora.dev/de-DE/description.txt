@@ -1,0 +1,7 @@
+Lunora für die Dev-Instanz (lunora-dev.yfserver.de) mit den neuesten Änderungen aus dem Branch develop. Installiert sich unter eigener Paket-ID (de.yfserver.lunora.dev) neben Lunora und hat ein Icon mit „DEV“.
+
+Anmelden: Beim ersten Start fragt Cloudflare Access nach der E-Mail-Adresse und einem Code. Danach geht es wie gewohnt mit dem yfserver-Konto über den Browser des Handys weiter.
+
+Daten: Die Dev-Instanz bekommt jede Nacht eine Kopie der echten Daten. Was hier geändert wird, ist am nächsten Tag wieder weg.
+
+Ab Android 12.

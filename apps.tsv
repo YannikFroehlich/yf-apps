@@ -11,4 +11,5 @@ public   YannikFroehlich/BlockyPuzz        YFBlockPuzz-*.apk
 public   YannikFroehlich/StackyUp          YFStackyUp-*.apk
 public   YannikFroehlich/Labryothek-Godot  Labryothek-*.apk
 public   YannikFroehlich/Lunora            Lunora.apk                latest
+private  YannikFroehlich/Lunora            Lunora-Dev.apk            develop-build
 public   YannikFroehlich/yf-apps           yfserver-apps.apk
