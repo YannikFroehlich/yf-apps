@@ -23,11 +23,9 @@ test('every text in the code has an English one', () => {
   assert.ok(used.length > 60);
   const labels = strings(app.match(/const PERMS = \[[\s\S]*?\n {2}\];/)[0].replace(/\/\^[^\n]*?\$?\/, /g, ''));
   const categories = [...app.match(/const CATEGORIES = \{(.*?)\}/)[1].matchAll(literal)].map((m) => m[1]);
-  const windows = app.match(/const WINDOWS = \[[\s\S]*?\n {2}\];/)[0]
-    .replace(/\b(id|repo|catalogKey|name|icon|color|link): '[^']*'/g, '').replace(/portfolio\('\w+'/g, '')
-    .replace(/'screens\/[^']*'/g, '');
+  const windows = JSON.parse(read('windows-apps.json')).flatMap((w) => [w.summary, w.description, w.needs, ...(w.shots || []).map((s) => s[2])]).filter(Boolean);
   const page = [...read('index.html').matchAll(/ data-t>([^<]+)</g)].map((m) => m[1]);
-  const missing = [...used, ...labels, ...categories, ...strings(windows), ...page].filter((s) => !(s in EN));
+  const missing = [...used, ...labels, ...categories, ...windows, ...page].filter((s) => !(s in EN));
   assert.deepEqual(missing, []);
 });
 

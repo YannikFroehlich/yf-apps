@@ -15,7 +15,7 @@
 // and calls back window.yfStore.refresh() when repos or installed apps changed and
 // window.yfStore.progress(pkg, fraction | 'confirm' | null) while an APK downloads and installs
 // ('confirm': Android waits for the user to confirm the install).
-// Windows: the store section of YFAppCenter shows https://apps.yfserver.de in a WebView2 (window.chrome.webview).
+// Windows: old versions of YFAppCenter (before its native store) show https://apps.yfserver.de in a WebView2 (window.chrome.webview).
 // It then lists only the Windows apps. The page posts {act: 'hello'} (send state), {act: 'install', repo} (download
 // the installer from windows.json, check its SHA-256, run it silently) and {act: 'open', repo}; YFAppCenter answers
 // with {installed: {repo: version}} and {repo, progress: 0..1 | 'install' | null, error?}.
@@ -24,77 +24,12 @@
   const REPO = 'https://repo.yfserver.de/repo';
   const PRIVATE_REPO = 'https://repo.yfserver.de/private/repo';
   const STORE_APP = 'de.yfserver.apps';
-  // Windows apps (they update themselves via Velopack, except those with manual: true; needs = SupportedOSPlatformVersion of the app). Version, size and installer come from repo/windows.json, written
-  // by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>. shots: [full image, thumbnail, caption];
-  // own ones in web/screens/, the portfolio's on yfserver.de (portfolio() below).
-  // Screenshots of a portfolio project: yfserver-blog public/screens/<slug>-<n>.webp with 800 px thumbnails <slug>-<n>-800.webp
-  function portfolio(slug, captions) {
-    return captions.map((c, i) => [`https://yfserver.de/screens/${slug}-${i + 1}.webp`, `https://yfserver.de/screens/${slug}-${i + 1}-800.webp`, c]);
-  }
-  const WINDOWS = [
-    { id: 'yfremote', repo: 'YannikFroehlich/YFRemote.Server', name: 'YFRemote', icon: 'icons/win-yfremote.png', color: '#6366f1',
-      summary: 'Der Server zur App: Handy oder Tablet als Fernbedienung, Touchpad, Controller und zweiter Monitor für den PC.', link: 'https://yfserver.de/projects/yfremote/', needs: 'Windows 10 (1809) oder 11',
-      description: 'Macht Handy oder Tablet zur Fernbedienung für den PC: Touchpad, Tastatur, Bildschirm, Controller, OBS und mehr, im Browser oder per Android-App. Ein Tablet dient auf Wunsch auch als zweiter Monitor oder Zeichentablett (Beta). Das Fenster steuert umgekehrt andere Geräte mit YFRemote. Der Server läuft im Infobereich, Zugriff bekommen nur gekoppelte Geräte.',
-      shots: [
-        ['screens/yfremote-desktop-1.webp', 'screens/yfremote-desktop-1.webp', 'Windows: andere Geräte fernsteuern, gespeicherte und im Netzwerk gefundene Geräte'],
-        ['screens/yfremote-desktop-2.webp', 'screens/yfremote-desktop-2.webp', 'Windows: Adresse dieses PCs, neues Gerät per PIN oder QR-Code koppeln, gekoppelte Geräte'],
-        ['screens/yfremote-desktop-3.webp', 'screens/yfremote-desktop-3.webp', 'Windows: Einstellungen für HTTPS, Autostart, Sperrbildschirm und Updates'],
-        ['screens/yfremote-desktop-4.webp', 'screens/yfremote-desktop-4.webp', 'Windows: jede Meldung einzeln ein- und ausschalten'],
-        ...portfolio('yfremote', [
-        'Android-App mit gefundenen PCs, Fernbedienung mit Medienleiste und Touchpad',
-        'Bildschirmansicht des PCs, virtuelle Tastatur und Live-Werte von CPU, GPU, RAM und Netzwerk',
-        'Lautstärkemixer pro App, OBS-Steuerung und Präsentationsmodus',
-        'Controller-Modus: das Handy wird zum Xbox-Controller für Spiele am PC',
-        'Controller-Editor: jede Taste und jeder Stick lässt sich verschieben, skalieren oder ausblenden',
-        'Eigene Tasten frei im Raster anordnen, Symbol wählen, Energie-Aktionen mit Rückfrage',
-        'Einstellungen: Maus und Scrollen, Tabs ein- und ausblenden, Layout-Profile',
-        'Drei Stile für dieselbe Oberfläche: Standard, Futuristisch, Minimalistisch',
-        'Android-App: das Handy selbst fernsteuern lassen, Bluetooth-Controller, Verbindungsmenü',
-        'Zweiter Monitor und Zeichentablett (Beta): Tablet als erweiterter Bildschirm oder Stift-Tablett für den PC',
-      ])] },
-    { id: 'yfremote-dev', repo: 'YannikFroehlich/YFRemote.Server', catalogKey: 'private:YannikFroehlich/YFRemote.Server', private: true,
-      name: 'YFRemote Dev', icon: 'icons/win-yfremote.png', color: '#6366f1',
-      summary: 'Develop-Vorabversion des Windows-Servers – parallel zur stabilen Version installierbar.',
-      link: 'https://github.com/YannikFroehlich/YFRemote.Server/releases/tag/develop-build', needs: 'Windows 10 (1809) oder 11',
-      description: 'Vorabversion (Branch develop) von YFRemote für Windows mit den neuesten Änderungen vor dem regulären Release. Installiert sich unter eigener ID (YFRemoteDev) parallel zur stabilen YFRemote-Version.' },
-    { id: 'yftimetracker', repo: 'YannikFroehlich/YFTimeTracker', name: 'YFTimeTracker', icon: 'icons/win-yftimetracker.png', color: '#f97316',
-      summary: 'Erfasst Spielzeit automatisch und erkennt alle gängigen Spiele-Launcher, komplett lokal.', link: 'https://github.com/YannikFroehlich/YFTimeTracker', needs: 'Windows 11 (22H2)',
-      shots: [
-        'Dashboard: laufendes Spiel, Spielzeit heute, diese Woche und insgesamt',
-        'Statistiken: Spielzeit-Trend und Top-Spiele',
-        'Zeitraumvergleich, Spielmuster und Kalender-Heatmap',
-        'Jahresrückblick mit Monatsverlauf und Highlights',
-        'Bibliothek mit Spielen aus allen Launchern, Tags und Favoriten',
-        'Spieldetails mit Verlauf der letzten 30 Tage',
-        'Sessions durchsuchen, ergänzen und als CSV exportieren',
-      ].map((c, i) => [`screens/yftimetracker-${i + 1}.webp`, `screens/yftimetracker-${i + 1}.webp`, c]) },
-    { id: 'yfappcenter', repo: 'YannikFroehlich/YFAppCenter', name: 'YFAppCenter', icon: 'icons/win-yfappcenter.png', color: '#8b5cf6',
-      summary: 'Launcher, der Spiele aller Launcher und eigene Programme an einem Ort sammelt.', link: 'https://github.com/YannikFroehlich/YFAppCenter', needs: 'Windows 11',
-      shots: [
-        'Startseite mit Banner und laufendem Spiel',
-        'Startseite mit Favoriten und eigenen Kategorien',
-        'Spiele aus allen Launchern, filtern und sortieren',
-        'Spielzeit aus YFTimeTracker: diese Woche, dieser Monat, insgesamt',
-        'Eigene Programme und Verknüpfungen',
-        'Store: meine Windows-Programme installieren und aktualisieren',
-      ].map((c, i) => [`screens/yfappcenter-${i + 1}.webp`, `screens/yfappcenter-${i + 1}.webp`, c]) },
-    { id: 'yfmirror', repo: 'YannikFroehlich/YFMirror', name: 'YFMirror', icon: 'icons/win-yfmirror.png', color: '#38bdf8',
-      summary: 'Android-Handy oder -Tablet per USB oder WLAN auf dem PC anzeigen und steuern.', link: 'https://github.com/YannikFroehlich/YFMirror', needs: 'Windows 10 oder 11',
-      description: 'Spiegelt Bild und Ton von Android-Geräten auf den PC und steuert sie mit Maus und Tastatur, per USB oder WLAN. Mit Profilen pro Gerät, einzelnen Apps in eigenem Fenster und der Handykamera als Bildquelle. Basiert auf scrcpy; auf dem Gerät muss nur USB-Debugging aktiviert sein.' },
-    { id: 'labryothek', repo: 'YannikFroehlich/Labryothek-Godot', name: 'Labryothek', icon: 'icons/win-labryothek.png', color: '#d9a441', manual: true,
-      summary: 'Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.', link: 'https://yfserver.de/projects/labryothek/', needs: 'Windows 10 oder 11',
-      description: 'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.',
-      shots: portfolio('labryothek', [
-        'Kaminzimmer mit Ledersesseln und Bücherregalen',
-        'Der Geist jagt durch den Gang, am Bildrand läuft Tinte herein',
-        'Mondlicht fällt durch ein Fenster in einen langen Büchergang',
-        'Überflutetes Archiv im Keller mit Karteischränken und Kronleuchter',
-        'Am Ziel: das goldene Buch zwischen Kerzen im Keller',
-        'Links die Spielfigur mit Fackel, rechts der Geist',
-        'Mods installieren: neue Oberflächen, Klänge und Labyrinthe aus der Liste im Spiel',
-        'Das Hauptmenü mit dem Mod „Blueprint“',
-      ]) },
-  ];
+  // Windows apps: windows-apps.json next to this file, also read by the store section of YFAppCenter (Store.cs there).
+  // They update themselves via Velopack, except those with manual: true; needs = SupportedOSPlatformVersion of the app,
+  // game: YFAppCenter files it under games. shots: [full image, thumbnail, caption], own ones in web/screens/, the portfolio's
+  // on yfserver.de (yfserver-blog public/screens/<slug>-<n>.webp with 800 px thumbnails <slug>-<n>-800.webp). Version, size and
+  // installer come from repo/windows.json, written by scripts/update.sh from windows.tsv. Each has a detail page #/win/<id>.
+  let WINDOWS = [];
   let windows = {};
   let privateWindows = {};
   const winKey = (w) => w.catalogKey || w.repo;
@@ -321,6 +256,7 @@
     if (!native) {
       // One more try after a moment: in YFAppCenter's WebView2 this request sometimes failed once as a CORS error
       const get = () => fetch(`${REPO}/windows.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+      WINDOWS = await fetch('windows-apps.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
       windows = await get().catch(() => new Promise((ok) => setTimeout(ok, 1500)).then(get)).catch(() => ({}));
       if (webAuth?.token) {
         privateWindows = await fetch(`${PRIVATE_REPO}/windows.json`, { cache: 'no-cache', headers: { Authorization: `Basic ${webAuth.token}` } })

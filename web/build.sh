@@ -5,8 +5,8 @@ set -eu
 rm -rf dist && cp -r web dist && rm dist/build.sh dist/*.test.mjs
 # Screenshots keep their name when they are replaced, and browsers cache them for 4 hours: new URL per deploy.
 s=$(echo "${CF_PAGES_COMMIT_SHA:-$(date +%s)}" | cut -c1-10)
-sed -i "s#\.webp\([\`']\)#.webp?v=$s\1#g" dist/app.js
-grep -q "\.webp?v=$s" dist/app.js || { echo "build.sh: no screenshot link versioned" >&2; exit 1; }
+sed -i "s#\"\(screens/[^\"]*\.webp\)\"#\"\1?v=$s\"#g" dist/windows-apps.json
+grep -q "\.webp?v=$s" dist/windows-apps.json || { echo "build.sh: no screenshot link versioned" >&2; exit 1; }
 for f in yfserver/yf-components.css yfserver/yfserver.css yfserver/yfserver.js yfserver/yf-lightbox.js yfserver/yf-analytics.js store.css i18n.js app.js; do
   v=$(sha1sum "dist/$f" | cut -c1-10)
   sed -i "s#\"$f\"#\"$f?v=$v\"#" dist/index.html dist/datenschutz.html dist/privacy.html

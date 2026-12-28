@@ -35,13 +35,14 @@ Link for the client: `https://repo.yfserver.de/repo?fingerprint=0185EEC3AEB9C166
 `windows.tsv` lists Windows apps: GitHub repo, regex of the installer asset (`[.]` instead of `\.`) and the key the
 installer writes under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` (Velopack: the packId).
 `scripts/update.sh` writes `repo/windows.json` (newest version, date, size, download URL, `sha256` = GitHub's asset
-digest, `key`) on every run; `WINDOWS` in `web/app.js` holds name, text, icon (`web/icons/win-*.png`), color and link.
+digest, `key`) on every run; `web/windows-apps.json` holds name, text, icon (`web/icons/win-*.png`), color, link and
+screenshots (German; English texts in `web/i18n.js`). Website and YFAppCenter both read the two files.
 
-- **Website:** section "Für Windows" with the installer download; each app has a detail page `#/win/<id>` (facts, install button, screenshot strip with the same large view as the Android apps, `yf-lightbox.js` of the design system). Screenshots come from yfserver.de (`yfserver-blog/public/screens/<slug>-<n>.webp` plus `-800` thumbnails), or from `web/screens/` (YFRemote for Windows, YFTimeTracker and YFAppCenter with demo data), listed with captions in `WINDOWS[].shots`.
-- **YFAppCenter:** its "Store" section shows https://apps.yfserver.de in a WebView2. The page detects
-  `window.chrome.webview`, lists only the Windows apps and talks to YFAppCenter by `postMessage` (contract at the top of
-  `app.js`): YFAppCenter reads the installed versions from the registry, downloads the installer, checks its SHA-256 and
-  runs it with `--silent`. It only accepts installers from a release of a `YannikFroehlich/*` repo listed in
+- **Website:** section "Für Windows" with the installer download; each app has a detail page `#/win/<id>` (facts, install button, screenshot strip with the same large view as the Android apps, `yf-lightbox.js` of the design system). Screenshots come from yfserver.de (`yfserver-blog/public/screens/<slug>-<n>.webp` plus `-800` thumbnails), or from `web/screens/` (YFRemote for Windows, YFTimeTracker and YFAppCenter with demo data), listed with captions in `shots` of `web/windows-apps.json`.
+- **YFAppCenter:** its "Store" section is native and reads `https://apps.yfserver.de/windows-apps.json` live, so keep its
+  field names stable. YFAppCenter reads the installed versions from the registry, downloads the installer, checks its
+  SHA-256 and runs it with `--silent`. Versions before the native store show the website in a WebView2: the page detects
+  `window.chrome.webview` and talks to them by `postMessage` (contract at the top of `app.js`). It only accepts installers from a release of a `YannikFroehlich/*` repo listed in
   `windows.json` (`Store.cs` in YFAppCenter). After the first install the apps update themselves (Velopack, YFMirror with its own updater; Labryothek only through the store); the
   store shows "Update auf …" and can run the newer installer right away.
 
