@@ -113,6 +113,7 @@
     'de.yfserver.stackyup': '#8b5cf6',
     'de.yfserver.labryothek': '#d9a441',
     'de.yfserver.lunora': '#c2a276',
+    'de.yfserver.lunora.dev': '#c2a276',
     [STORE_APP]: '#22c55e',
   };
   // Android permissions in plain words; several technical ones share a label. null = internal, not shown.
