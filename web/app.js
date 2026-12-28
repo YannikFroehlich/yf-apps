@@ -85,12 +85,14 @@
       summary: 'Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.', link: 'https://yfserver.de/projects/labryothek/', needs: 'Windows 10 oder 11',
       description: 'Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.',
       shots: portfolio('labryothek', [
-        'Kaminzimmer mit Ledersessel und einer verschlossenen Tür',
+        'Kaminzimmer mit Ledersesseln und Bücherregalen',
         'Der Geist jagt durch den Gang, am Bildrand läuft Tinte herein',
         'Mondlicht fällt durch ein Fenster in einen langen Büchergang',
-        'Archiv mit Schriftrollen, Karten und Kronleuchter',
-        'Lesezimmer mit Globus, Leiter und Spinnweben',
+        'Überflutetes Archiv im Keller mit Karteischränken und Kronleuchter',
+        'Am Ziel: das goldene Buch zwischen Kerzen im Keller',
         'Links die Spielfigur mit Fackel, rechts der Geist',
+        'Mods installieren: neue Oberflächen, Klänge und Labyrinthe aus der Liste im Spiel',
+        'Das Hauptmenü mit dem Mod „Blueprint“',
       ]) },
   ];
   let windows = {};
