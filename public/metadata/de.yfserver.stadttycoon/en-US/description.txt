@@ -1,6 +1,6 @@
 Lead a medieval village that grows by itself: a builder in 3D for tablets and phones, without any grid. You pick a piece of land, place the village centre with its small store, and five settlers start to work.
 
-Paint with your finger where people live, fell trees, plant or hunt. In a residential district they build their houses on their own, and paths appear where they walk. Buildings go wherever you like, turned any way you like.
+Paint with your finger where people live, fell trees, plant or hunt. In a residential district they build their houses on their own. A path leads to every house, and more appear where many people walk. Buildings go wherever you like, turned any way you like.
 
 Every villager has a name, a job, a home and wishes. 36 goods are carried piece by piece: from the wood to the sawmill, from the wheat field to windmill, bakery and market stall. Serfs become commoners and citizens, huts become half-timbered houses and town houses.
 
