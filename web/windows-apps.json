@@ -97,7 +97,7 @@
     "summary": "Horror-Labyrinth in 3D: mit der Fackel durch eine verfluchte Bibliothek, auf der Flucht vor dem Geist.",
     "link": "https://yfserver.de/projects/labryothek/",
     "needs": "Windows 10 oder 11",
-    "description": "Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.",
+    "description": "Finde in einer verfluchten Bibliothek das goldene Buch, bevor der Geist dich findet. Jedes Labyrinth ist neu, mit geschwungenen Gängen und eingerichteten Räumen, in drei Schwierigkeiten oder als Turm mit mehreren Etagen. Dazu Schlüssel und Türen, eine Fackel, die herunterbrennt, ein zweiter, blinder Geist, eine Sternwarte mit einem Gegner, der sich nur ungesehen bewegt, tägliche Labyrinthe, Karten-Codes und ein kurzes Tutorial. Sieben Sprachen, spielbar mit Maus und Tastatur oder Controller.",
     "game": true,
     "shots": [
       ["https://yfserver.de/screens/labryothek-1.webp","https://yfserver.de/screens/labryothek-1-800.webp","Kaminzimmer mit Ledersesseln und Bücherregalen"],
@@ -107,7 +107,9 @@
       ["https://yfserver.de/screens/labryothek-5.webp","https://yfserver.de/screens/labryothek-5-800.webp","Am Ziel: das goldene Buch zwischen Kerzen im Keller"],
       ["https://yfserver.de/screens/labryothek-6.webp","https://yfserver.de/screens/labryothek-6-800.webp","Links die Spielfigur mit Fackel, rechts der Geist"],
       ["https://yfserver.de/screens/labryothek-7.webp","https://yfserver.de/screens/labryothek-7-800.webp","Mods installieren: neue Oberflächen, Klänge und Labyrinthe aus der Liste im Spiel"],
-      ["https://yfserver.de/screens/labryothek-8.webp","https://yfserver.de/screens/labryothek-8-800.webp","Das Hauptmenü mit dem Mod „Blueprint“"]
+      ["https://yfserver.de/screens/labryothek-8.webp","https://yfserver.de/screens/labryothek-8-800.webp","Das Hauptmenü mit dem Mod „Blueprint“"],
+      ["https://yfserver.de/screens/labryothek-9.webp","https://yfserver.de/screens/labryothek-9-800.webp","Sternwarte: Mondlicht im Saal, über dem Glasdach die Sterne"],
+      ["https://yfserver.de/screens/labryothek-10.webp","https://yfserver.de/screens/labryothek-10-800.webp","Balthasar aus Messing bewegt sich nur, wenn niemand hinsieht"]
     ]
   }
 ]
