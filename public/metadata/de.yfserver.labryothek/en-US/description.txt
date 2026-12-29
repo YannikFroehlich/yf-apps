@@ -1,7 +1,7 @@
 Find the golden book in a haunted library before the ghost finds you. It is the same game as on the PC, with controls for your fingers: walk on the left, look around on the right, and buttons to sprint, sneak and hide. A controller works as well.
 
-Every maze is new, with curved corridors and furnished rooms, in three difficulties or as a tower with several floors. Keys open doors, the torch burns down, and a second, blind ghost hears you. Hide in wardrobes and under tables.
+Every maze is new, with curved corridors and furnished rooms, in three difficulties or as a tower with several floors. Keys open doors, the torch burns down, and a second, blind ghost hears you. Hide in wardrobes and under tables. In the observatory Balthasar is waiting, made of brass: he only moves while nobody looks at him.
 
-There is also a story in chapters, daily mazes with a leaderboard, map codes to share, a mode for two over the internet with a room code, achievements and a short tutorial. Seven languages.
+There is also a story in eight chapters, daily mazes, map codes to share, a mode for two over the internet with a room code, achievements and a short tutorial. Seven languages.
 
 Best played in the dark with headphones. The game needs a powerful device with 64 bit and Vulkan; the very first start takes about a minute. No ads, no purchases.
